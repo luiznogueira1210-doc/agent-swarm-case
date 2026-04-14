@@ -11,7 +11,7 @@ __pycache__/
 .Python
 
 # ChromaDB
-# app/data/chroma_db/
+app/data/chroma_db/
 
 # Docker
 .docker/
