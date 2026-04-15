@@ -14,7 +14,6 @@ from langchain_core.tools import tool
 from app.core.llm import get_llm
 from app.core.prompts import CUSTOMER_SUPPORT_SYSTEM_PROMPT
 from app.db.mock_db import get_connection
-from app.agents.risk_agent import RiskAgent
 
 logger = logging.getLogger(__name__)
 
@@ -93,6 +92,7 @@ class CustomerSupportAgent:
             # Post-executor risk evaluation — always run after every AgentExecutor run
             account_data = get_account_status.func(user_id)
             transaction_data = get_transaction_history.func(user_id, limit=5)
+            from app.agents.risk_agent import RiskAgent
             assessment = RiskAgent().run(user_id, account_data, transaction_data, message)
             if assessment.risk_level == "HIGH":
                 from app.agents.human_redirect_agent import HumanRedirectAgent

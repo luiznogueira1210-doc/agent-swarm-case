@@ -41,7 +41,7 @@ class TestRiskAgent:
         with patch("app.agents.router.RouterAgent.classify") as mock_classify, \
              patch("app.guardrails.guardrails._llm_check") as mock_guard, \
              patch("app.agents.customer_support_agent.AgentExecutor.invoke") as mock_invoke, \
-             patch("app.agents.customer_support_agent.RiskAgent.run") as mock_risk:
+             patch("app.agents.risk_agent.RiskAgent.run") as mock_risk:
 
             from app.schemas.chat import AgentType
             from app.guardrails.guardrails import GuardrailResult
@@ -78,7 +78,7 @@ class TestRiskAgent:
         with patch("app.agents.router.RouterAgent.classify") as mock_classify, \
              patch("app.guardrails.guardrails._llm_check") as mock_guard, \
              patch("app.agents.customer_support_agent.AgentExecutor.invoke") as mock_invoke, \
-             patch("app.agents.customer_support_agent.RiskAgent.run") as mock_risk:
+             patch("app.agents.risk_agent.RiskAgent.run") as mock_risk:
 
             from app.schemas.chat import AgentType
             from app.guardrails.guardrails import GuardrailResult
