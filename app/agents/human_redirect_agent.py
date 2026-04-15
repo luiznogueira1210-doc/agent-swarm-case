@@ -9,10 +9,12 @@ logger = logging.getLogger(__name__)
 
 
 class HumanRedirectAgent:
-    def run(self, message: str, user_id: str) -> dict:
+    def run(self, message: str, user_id: str, context: str | None = None) -> dict:
         """
         Return a structured human-handoff dict.
         Reason is extracted from keywords in the message; no LLM call is made.
+        If context is provided (e.g. a RiskAssessment human_briefing), it is
+        included in the payload as 'risk_context'.
         """
         reason = self._extract_reason(message)
         payload = {
@@ -21,6 +23,8 @@ class HumanRedirectAgent:
             "user_id": user_id,
             "original_message": message,
         }
+        if context is not None:
+            payload["risk_context"] = context
         logger.info("HumanRedirectAgent: handoff for user=%s reason=%s", user_id, reason)
         return payload
 
