@@ -1,0 +1,16 @@
+fastapi
+uvicorn[standard]
+langchain
+langchain-google-genai
+langchain-core
+google-generativeai
+python-dotenv
+pydantic>=2
+onepassword-sdk
+chromadb
+langchain-chroma
+langchain-community
+beautifulsoup4
+requests
+tavily-python
+langchain-classic
