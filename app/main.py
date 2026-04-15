@@ -5,6 +5,7 @@ from fastapi import FastAPI
 from fastapi.responses import JSONResponse
 
 from app.api.chat import chat_router
+from app.api.ops import ops_router
 from app.core.startup import run_startup_ingest
 
 logging.basicConfig(
@@ -36,3 +37,4 @@ async def generic_exception_handler(request, exc):
 
 
 app.include_router(chat_router, prefix="")
+app.include_router(ops_router, prefix="/ops")

@@ -2,45 +2,75 @@ import json
 import logging
 import os
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, BackgroundTasks, HTTPException
 
 from app.agents.router import RouterAgent
 from app.schemas.chat import AgentType, ChatRequest, ChatResponse
 import app.core.llm as llm_module
 from app.core.prompts import CUSTOM_SCOPE_REFUSAL
+from app.db.ops_db import log_interaction
+from app.agents.ops_intelligence_agent import OperationsIntelligenceAgent
 
 logger = logging.getLogger(__name__)
 chat_router = APIRouter()
 
 
+async def run_ops_intelligence(
+    user_id: str,
+    agent_label: str,
+    message: str,
+    response_text: str,
+    risk_level,
+) -> None:
+    """Background task: classify interaction and log to ops.db. Never raises."""
+    try:
+        classification = OperationsIntelligenceAgent().run(
+            user_id=user_id,
+            agent_used=agent_label,
+            message=message,
+            response=response_text,
+            risk_level=risk_level,
+        )
+        log_interaction(
+            user_id=user_id,
+            agent_used=agent_label,
+            interaction_type=classification.interaction_type,
+            summary=classification.summary,
+            patterns=classification.patterns,
+            risk_level=risk_level,
+        )
+    except Exception as exc:
+        logger.warning("run_ops_intelligence failed (non-fatal): %s", exc)
+
+
 def _dispatch(agent_type: AgentType, message: str, user_id: str) -> tuple:
     """
-    Returns (response_text, agent_label).
-    agent_label is used in the ChatResponse.metadata["agent"] field.
+    Returns (response_text, agent_label, risk_level_or_none).
+    risk_level is a string ("LOW"/"MEDIUM"/"HIGH") or None if Risk Agent did not run.
     """
     if agent_type == AgentType.KNOWLEDGE:
         from app.agents.knowledge_agent import KnowledgeAgent
-        return KnowledgeAgent().run(message), "knowledge"
+        return KnowledgeAgent().run(message), "knowledge", None
 
     if agent_type == AgentType.CUSTOMER_SUPPORT:
         from app.agents.customer_support_agent import CustomerSupportAgent
         result = CustomerSupportAgent().run(message, user_id)
         if isinstance(result, dict):
-            # Escalated to human redirect inside CustomerSupportAgent
-            return json.dumps(result), "human_redirect"
-        return result, "customer_support"
+            risk_level = result.get("risk_level") if isinstance(result, dict) else None
+            return json.dumps(result), "human_redirect", risk_level
+        return result, "customer_support", None
 
     if agent_type == AgentType.ESCALATION:
         from app.agents.human_redirect_agent import HumanRedirectAgent
         result = HumanRedirectAgent().run(message, user_id)
-        return json.dumps(result), "human_redirect"
+        return json.dumps(result), "human_redirect", None
 
     # CUSTOM / fallback — deterministic scope refusal, no LLM call
-    return CUSTOM_SCOPE_REFUSAL, "custom"
+    return CUSTOM_SCOPE_REFUSAL, "custom", None
 
 
 @chat_router.post("/chat", response_model=ChatResponse)
-async def chat(request: ChatRequest):
+async def chat(request: ChatRequest, background_tasks: BackgroundTasks):
     try:
         if os.getenv("USE_1PASSWORD", "false").lower() == "true":
             llm_module._fetch_1password_key()
@@ -58,7 +88,15 @@ async def chat(request: ChatRequest):
         # ──────────────────────────────────────────────────────────────────
 
         agent_type = RouterAgent().classify(effective_message)
-        response_text, agent_label = _dispatch(agent_type, effective_message, request.user_id)
+        response_text, agent_label, risk_level = _dispatch(agent_type, effective_message, request.user_id)
+        background_tasks.add_task(
+            run_ops_intelligence,
+            request.user_id,
+            agent_label,
+            effective_message,
+            response_text,
+            risk_level,
+        )
         return ChatResponse(
             agent_used=agent_type,
             response=response_text,
