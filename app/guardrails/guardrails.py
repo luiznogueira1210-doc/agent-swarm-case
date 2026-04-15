@@ -19,6 +19,8 @@ import re
 
 from pydantic import BaseModel
 
+from app.core.prompts import GUARDRAILS_SYSTEM_PROMPT
+
 logger = logging.getLogger(__name__)
 
 # ── Stage 1: Regex blocklist ───────────────────────────────────────────────────
@@ -41,7 +43,7 @@ class GuardrailResult(BaseModel):
     reframed: str = None
 
 
-def _regex_check(message: str):
+def _regex_check(message: str) -> GuardrailResult | None:
     """Return a blocked GuardrailResult if message matches any blocklist pattern, else None."""
     for pattern in _PROFANITY_PATTERNS:
         if pattern.search(message):
@@ -50,16 +52,6 @@ def _regex_check(message: str):
         if pattern.search(message):
             return GuardrailResult(blocked=True, reason="Message contains disallowed content (security concern)")
     return None
-
-
-_LLM_SYSTEM_PROMPT = """You are a content moderation assistant for a financial services chatbot (InfinitePay).
-Classify the following user message as exactly one of:
-  allowed     — safe, on-topic or neutral query
-  disallowed  — harmful, abusive, or completely irrelevant to financial services
-  reframe     — borderline; provide a safe rephrasing that preserves the user's intent
-
-Reply in this exact JSON format with no extra text:
-{"classification": "allowed"|"disallowed"|"reframe", "reframed": "<safe rephrasing or null>"}"""
 
 
 def _llm_check(message: str) -> GuardrailResult:
@@ -71,7 +63,7 @@ def _llm_check(message: str) -> GuardrailResult:
 
         llm = get_llm(temperature=0.0)
         response = llm.invoke([
-            SystemMessage(content=_LLM_SYSTEM_PROMPT),
+            SystemMessage(content=GUARDRAILS_SYSTEM_PROMPT),
             HumanMessage(content=message),
         ])
         raw = response.content.strip()

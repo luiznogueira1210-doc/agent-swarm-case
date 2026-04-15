@@ -20,22 +20,10 @@ from langchain_community.tools.tavily_search import TavilySearchResults
 from langchain_core.prompts import ChatPromptTemplate, MessagesPlaceholder
 
 from app.core.llm import get_llm
+from app.core.prompts import KNOWLEDGE_AGENT_SYSTEM
 from app.rag.chain import get_rag_chain
 
 logger = logging.getLogger(__name__)
-
-KNOWLEDGE_AGENT_SYSTEM = """You are a knowledgeable assistant for InfinitePay, a Brazilian fintech.
-
-You have two tools available:
-1. rag_search: Use this for ANY question about InfinitePay products, services, fees, features,
-   eligibility, or policies. Always try rag_search first for InfinitePay-related questions.
-2. web_search: Use this for general knowledge questions NOT specific to InfinitePay (e.g.,
-   sports scores, weather, general facts). Also use as fallback if rag_search returns
-   insufficient information.
-
-Always answer in the same language as the user's question.
-Be concise and helpful. If you cannot find the answer, say so clearly."""
-
 
 class KnowledgeAgent:
     def __init__(self) -> None:
@@ -95,7 +83,17 @@ class KnowledgeAgent:
             if self._executor is None:
                 self._executor = self._build_executor()
             result = self._executor.invoke({"input": message})
-            return result.get("output", "")
+            output = result.get("output", "")
+            # LLM may return a content list instead of a plain string
+            if isinstance(output, list):
+                parts = []
+                for item in output:
+                    if isinstance(item, dict):
+                        parts.append(item.get("text", ""))
+                    else:
+                        parts.append(str(item))
+                output = "".join(parts)
+            return output
         except Exception as exc:
             logger.error("KnowledgeAgent.run failed: %s", exc)
             return (

@@ -3,6 +3,8 @@ app/agents/customer_support_agent.py
 LangChain tool-calling agent with two tools backed by the in-memory SQLite mock DB.
 Can delegate to HumanRedirectAgent when escalation intent is detected mid-conversation.
 """
+from __future__ import annotations
+
 import logging
 
 from langchain_classic.agents import AgentExecutor, create_tool_calling_agent
@@ -10,6 +12,7 @@ from langchain_core.prompts import ChatPromptTemplate
 from langchain_core.tools import tool
 
 from app.core.llm import get_llm
+from app.core.prompts import CUSTOMER_SUPPORT_SYSTEM_PROMPT
 from app.db.mock_db import get_connection
 
 logger = logging.getLogger(__name__)
@@ -57,15 +60,8 @@ def get_transaction_history(user_id: str, limit: int = 5) -> list:
     return [dict(r) for r in rows]
 
 
-_SYSTEM_PROMPT = """You are a customer support agent for InfinitePay.
-You have access to two tools: get_account_status and get_transaction_history.
-Always use the provided user_id when querying tools.
-Be concise and factual. If the user seems frustrated or requests a human agent,
-say ESCALATE in your response so the system can redirect them."""
-
-
 class CustomerSupportAgent:
-    def run(self, message: str, user_id: str):
+    def run(self, message: str, user_id: str) -> dict | str:
         """
         Run the agent. Returns a string response normally, or a handoff dict if
         escalation intent is detected (either by keyword or in LLM output).
@@ -79,7 +75,7 @@ class CustomerSupportAgent:
         try:
             llm = get_llm(temperature=0.0)
             prompt = ChatPromptTemplate.from_messages([
-                ("system", _SYSTEM_PROMPT),
+                ("system", CUSTOMER_SUPPORT_SYSTEM_PROMPT),
                 ("human", "user_id: {user_id}\n\n{input}"),
                 ("placeholder", "{agent_scratchpad}"),
             ])
