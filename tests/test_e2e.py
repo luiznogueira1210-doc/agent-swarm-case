@@ -101,13 +101,12 @@ class TestE2E:
     async def test_general_routing(self, client):
         """Generic off-topic question is handled without error (any non-error routing accepted)."""
         with patch("app.agents.router.RouterAgent.classify") as mock_classify, \
-             patch("app.guardrails.guardrails._llm_check") as mock_guard, \
-             patch("app.agents.knowledge_agent.KnowledgeAgent.run") as mock_run:
+             patch("app.guardrails.guardrails._llm_check") as mock_guard:
             from app.schemas.chat import AgentType
             from app.guardrails.guardrails import GuardrailResult
+            from app.core.prompts import CUSTOM_SCOPE_REFUSAL
             mock_classify.return_value = AgentType.CUSTOM
             mock_guard.return_value = GuardrailResult(blocked=False)
-            mock_run.return_value = "I'm not sure about that."
 
             resp = await client.post(
                 "/chat",
@@ -115,4 +114,6 @@ class TestE2E:
             )
             assert resp.status_code == 200
             body = resp.json()
-            assert body["agent_used"] in ["CUSTOM", "KNOWLEDGE", "ESCALATION"]
+            assert body["agent_used"] == "CUSTOM"
+            assert body["response"] == CUSTOM_SCOPE_REFUSAL
+            assert body["metadata"]["agent"] == "custom"

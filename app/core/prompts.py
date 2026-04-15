@@ -39,3 +39,5 @@ You have two tools available:
 
 Always answer in the same language as the user's question.
 Be concise and helpful. If you cannot find the answer, say so clearly."""
+
+CUSTOM_SCOPE_REFUSAL = "I'm InfinitePay's assistant. I can help with product questions and account support \u2014 I'm not able to help with that."

@@ -243,7 +243,7 @@ Expected response:
 ```json
 {
   "agent_used": "CUSTOM",
-  "response": "Atletico Mineiro won the Brasileirao in 2023 ...",
+  "response": "I'm InfinitePay's assistant. I can help with product questions and account support \u2014 I'm not able to help with that.",
   "metadata": {"agent": "custom"}
 }
 ```

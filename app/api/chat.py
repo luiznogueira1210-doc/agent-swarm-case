@@ -7,6 +7,7 @@ from fastapi import APIRouter, HTTPException
 from app.agents.router import RouterAgent
 from app.schemas.chat import AgentType, ChatRequest, ChatResponse
 import app.core.llm as llm_module
+from app.core.prompts import CUSTOM_SCOPE_REFUSAL
 
 logger = logging.getLogger(__name__)
 chat_router = APIRouter()
@@ -34,9 +35,8 @@ def _dispatch(agent_type: AgentType, message: str, user_id: str) -> tuple:
         result = HumanRedirectAgent().run(message, user_id)
         return json.dumps(result), "human_redirect"
 
-    # CUSTOM / fallback
-    agent_label = agent_type.value if hasattr(agent_type, "value") else str(agent_type)
-    return "[{} agent] I'm here to help with InfinitePay questions.".format(agent_label), "custom"
+    # CUSTOM / fallback — deterministic scope refusal, no LLM call
+    return CUSTOM_SCOPE_REFUSAL, "custom"
 
 
 @chat_router.post("/chat", response_model=ChatResponse)
