@@ -7,7 +7,8 @@ Usage:
     python scripts/ingest.py
 """
 from __future__ import annotations
-
+from dotenv import load_dotenv
+load_dotenv()
 import os
 import sys
 import logging
@@ -69,7 +70,7 @@ def scrape_url(url: str) -> str:
 def get_embeddings() -> GoogleGenerativeAIEmbeddings:
     api_key = os.getenv("GEMINI_API_KEY")
     return GoogleGenerativeAIEmbeddings(
-        model="models/text-embedding-004",
+        model="models/gemini-embedding-001",
         google_api_key=api_key,
     )
 
