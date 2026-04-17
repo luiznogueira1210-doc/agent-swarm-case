@@ -387,6 +387,82 @@
       padding-top: var(--sp-3);
       margin-top: var(--sp-2);
     }
+
+    /* ─── Ops: topbar refresh button ─────────────────────────────────── */
+    .topbar__refresh {
+      padding: 4px 12px;
+      border: 1px solid var(--color-border);
+      border-radius: var(--radius);
+      background: transparent;
+      font-family: var(--font-sans);
+      font-size: 12.5px;
+      cursor: pointer;
+      color: var(--color-primary-muted);
+    }
+    .topbar__refresh:hover:not(:disabled) { border-color: var(--color-border-strong); color: var(--color-primary); }
+    .topbar__refresh:disabled { opacity: 0.5; cursor: not-allowed; }
+
+    /* ─── Ops: metric cards ──────────────────────────────────────────── */
+    #ops-panel { padding: var(--sp-6); display: flex; flex-direction: column; gap: var(--sp-6); }
+    .metrics-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: var(--sp-4); }
+    .metric-card { background: var(--color-bg); border: 1px solid var(--color-border); border-radius: var(--radius); padding: var(--sp-4) var(--sp-5); }
+    .metric-card__label { font-size: 11px; font-family: var(--font-mono); color: var(--color-primary-muted); text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: var(--sp-2); }
+    .metric-card__value { font-size: 28px; font-weight: 600; line-height: 1; letter-spacing: -1px; }
+    .metric-card__sub { font-size: 11.5px; color: var(--color-primary-muted); margin-top: var(--sp-2); font-family: var(--font-mono); }
+
+    /* ─── Ops: section heads + two-column layout ─────────────────────── */
+    .section-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: var(--sp-3); }
+    .section-head__title { font-size: 13px; font-weight: 600; }
+    .section-head__meta  { font-size: 11px; font-family: var(--font-mono); color: var(--color-primary-muted); }
+    .two-col { display: grid; grid-template-columns: 1fr 1fr; gap: var(--sp-5); }
+
+    /* ─── Ops: bar charts (CSS-only) ─────────────────────────────────── */
+    .bar-chart { background: var(--color-bg); border: 1px solid var(--color-border); border-radius: var(--radius); padding: var(--sp-5); }
+    .bar-chart__rows { display: flex; flex-direction: column; gap: var(--sp-3); }
+    .bar-row { display: flex; align-items: center; gap: var(--sp-3); }
+    .bar-row__label { font-size: 12px; font-family: var(--font-mono); width: 180px; flex-shrink: 0; color: var(--color-primary-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .bar-row__track { flex: 1; height: 16px; background: var(--color-surface-raised); border-radius: var(--radius); overflow: hidden; }
+    .bar-row__fill  { height: 100%; border-radius: var(--radius); background: var(--color-primary); }
+    .bar-row__count { font-size: 12px; font-family: var(--font-mono); font-weight: 500; width: 44px; text-align: right; flex-shrink: 0; }
+
+    /* ─── Ops: data table ────────────────────────────────────────────── */
+    .data-table-wrap { background: var(--color-bg); border: 1px solid var(--color-border); border-radius: var(--radius); overflow: hidden; }
+    .recent-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    .recent-table thead tr { border-bottom: 1px solid var(--color-border); }
+    .recent-table thead th { padding: var(--sp-3) var(--sp-4); text-align: left; font-size: 11px; font-family: var(--font-mono); font-weight: 500; color: var(--color-primary-muted); text-transform: uppercase; letter-spacing: 0.5px; background: var(--color-surface); }
+    .recent-table tbody tr { border-bottom: 1px solid var(--color-border); }
+    .recent-table tbody tr:last-child { border-bottom: none; }
+    .recent-table tbody tr:nth-child(even) { background: var(--color-surface); }
+    .recent-table tbody td { padding: var(--sp-3) var(--sp-4); vertical-align: middle; }
+    .col-mono { font-family: var(--font-mono); font-size: 12px; color: var(--color-primary-muted); }
+    .cell-summary { font-size: 12.5px; color: var(--color-primary-muted); max-width: 360px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .risk-none { color: var(--color-border-strong); font-family: var(--font-mono); }
+
+    /* ─── Ops: skeleton shimmer ──────────────────────────────────────── */
+    @keyframes shimmer { 0% { background-position: -400px 0; } 100% { background-position: 400px 0; } }
+    .skeleton { background: linear-gradient(90deg, var(--color-surface-raised) 25%, var(--color-border) 50%, var(--color-surface-raised) 75%); background-size: 800px 100%; animation: shimmer 1.4s infinite linear; border-radius: var(--radius); }
+    .skel-label { height: 10px; width: 100px; margin-bottom: var(--sp-3); }
+    .skel-value { height: 32px; width: 70px; margin-bottom: var(--sp-2); }
+    .skel-sub   { height: 10px; width: 80px; }
+    .skel-row   { display: flex; align-items: center; gap: var(--sp-3); margin-bottom: var(--sp-3); }
+    .skel-bar-label { height: 12px; width: 140px; flex-shrink: 0; }
+    .skel-bar   { flex: 1; height: 16px; }
+    .skel-count { height: 12px; width: 30px; flex-shrink: 0; }
+    .skel-table-row { display: flex; gap: var(--sp-4); margin-bottom: var(--sp-3); }
+    .skel-cell  { height: 14px; border-radius: var(--radius); }
+
+    /* ─── Ops: error alert + stale banner ────────────────────────────── */
+    .alert { display: flex; align-items: flex-start; gap: var(--sp-3); padding: var(--sp-3) var(--sp-4); border: 1px solid var(--color-risk-high); border-radius: var(--radius); background: var(--color-risk-high-bg); }
+    .alert__icon { width: 16px; height: 16px; color: var(--color-risk-high); flex-shrink: 0; margin-top: 1px; }
+    .alert__body { flex: 1; }
+    .alert__title { font-size: 13.5px; font-weight: 600; color: var(--color-risk-high); }
+    .alert__desc  { font-size: 12px; color: var(--color-risk-high); margin-top: 2px; opacity: .85; font-family: var(--font-mono); }
+    .alert__retry { margin-top: var(--sp-2); padding: 4px 12px; border: 1px solid var(--color-risk-high); border-radius: var(--radius); background: transparent; color: var(--color-risk-high); font-family: var(--font-sans); font-size: 12.5px; font-weight: 500; cursor: pointer; }
+    .stale-banner { padding: var(--sp-3) var(--sp-4); border: 1px solid var(--color-border); border-radius: var(--radius); background: var(--color-bg); font-size: 12.5px; color: var(--color-primary-muted); font-family: var(--font-mono); }
+    .is-stale { opacity: 0.45; }
+
+    /* ─── Ops: empty-state container variant ─────────────────────────── */
+    #ops-panel .empty-state { margin: auto; padding: var(--sp-8); }
   </style>
 </head>
 <body>
@@ -419,6 +495,7 @@
       <div style="display:flex;align-items:center;gap:var(--sp-3);">
         <span class="topbar__meta">POST /api/v1/chat</span>
         <button class="btn-new-session" id="btn-new-session" style="display:none" onclick="newSession()">New Session</button>
+        <button class="topbar__refresh" id="ops-refresh-btn" style="display:none" onclick="loadOpsInsights()">↻ Refresh</button>
       </div>
     </header>
 
@@ -465,7 +542,114 @@
       </div>
     </div>
     <div id="ops-panel" class="content-panel" style="display:none">
-      <!-- Phase 3 will populate this -->
+
+      <!-- Skeleton / loading state -->
+      <div id="ops-skeleton" style="display:none;">
+        <div class="metrics-row">
+          <div class="metric-card"><div class="skeleton skel-label"></div><div class="skeleton skel-value"></div><div class="skeleton skel-sub"></div></div>
+          <div class="metric-card"><div class="skeleton skel-label"></div><div class="skeleton skel-value"></div><div class="skeleton skel-sub"></div></div>
+          <div class="metric-card"><div class="skeleton skel-label"></div><div class="skeleton skel-value"></div><div class="skeleton skel-sub"></div></div>
+          <div class="metric-card"><div class="skeleton skel-label"></div><div class="skeleton skel-value"></div><div class="skeleton skel-sub"></div></div>
+        </div>
+        <div class="two-col" style="margin-top:var(--sp-6);">
+          <div>
+            <div class="section-head"><span class="section-head__title">By agent_used</span></div>
+            <div class="bar-chart">
+              <div class="skel-row"><div class="skeleton skel-bar-label"></div><div class="skeleton skel-bar"></div><div class="skeleton skel-count"></div></div>
+              <div class="skel-row"><div class="skeleton skel-bar-label"></div><div class="skeleton skel-bar"></div><div class="skeleton skel-count"></div></div>
+              <div class="skel-row"><div class="skeleton skel-bar-label"></div><div class="skeleton skel-bar"></div><div class="skeleton skel-count"></div></div>
+              <div class="skel-row"><div class="skeleton skel-bar-label"></div><div class="skeleton skel-bar"></div><div class="skeleton skel-count"></div></div>
+            </div>
+          </div>
+          <div>
+            <div class="section-head"><span class="section-head__title">By interaction_type</span></div>
+            <div class="bar-chart">
+              <div class="skel-row"><div class="skeleton skel-bar-label"></div><div class="skeleton skel-bar"></div><div class="skeleton skel-count"></div></div>
+              <div class="skel-row"><div class="skeleton skel-bar-label"></div><div class="skeleton skel-bar"></div><div class="skeleton skel-count"></div></div>
+              <div class="skel-row"><div class="skeleton skel-bar-label"></div><div class="skeleton skel-bar"></div><div class="skeleton skel-count"></div></div>
+              <div class="skel-row"><div class="skeleton skel-bar-label"></div><div class="skeleton skel-bar"></div><div class="skeleton skel-count"></div></div>
+            </div>
+          </div>
+        </div>
+        <div style="margin-top:var(--sp-6);">
+          <div class="section-head"><span class="section-head__title">Recent interactions</span></div>
+          <div class="data-table-wrap" style="padding:var(--sp-4);">
+            <div class="skel-table-row"><div class="skeleton skel-cell" style="width:110px;"></div><div class="skeleton skel-cell" style="width:80px;"></div><div class="skeleton skel-cell" style="width:150px;"></div><div class="skeleton skel-cell" style="width:120px;"></div><div class="skeleton skel-cell" style="width:60px;"></div><div class="skeleton skel-cell" style="flex:1;"></div></div>
+            <div class="skel-table-row"><div class="skeleton skel-cell" style="width:110px;"></div><div class="skeleton skel-cell" style="width:80px;"></div><div class="skeleton skel-cell" style="width:150px;"></div><div class="skeleton skel-cell" style="width:120px;"></div><div class="skeleton skel-cell" style="width:60px;"></div><div class="skeleton skel-cell" style="flex:1;"></div></div>
+            <div class="skel-table-row"><div class="skeleton skel-cell" style="width:110px;"></div><div class="skeleton skel-cell" style="width:80px;"></div><div class="skeleton skel-cell" style="width:150px;"></div><div class="skeleton skel-cell" style="width:120px;"></div><div class="skeleton skel-cell" style="width:60px;"></div><div class="skeleton skel-cell" style="flex:1;"></div></div>
+            <div class="skel-table-row"><div class="skeleton skel-cell" style="width:110px;"></div><div class="skeleton skel-cell" style="width:80px;"></div><div class="skeleton skel-cell" style="width:150px;"></div><div class="skeleton skel-cell" style="width:120px;"></div><div class="skeleton skel-cell" style="width:60px;"></div><div class="skeleton skel-cell" style="flex:1;"></div></div>
+            <div class="skel-table-row"><div class="skeleton skel-cell" style="width:110px;"></div><div class="skeleton skel-cell" style="width:80px;"></div><div class="skeleton skel-cell" style="width:150px;"></div><div class="skeleton skel-cell" style="width:120px;"></div><div class="skeleton skel-cell" style="width:60px;"></div><div class="skeleton skel-cell" style="flex:1;"></div></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Empty state -->
+      <div id="ops-empty" class="empty-state" style="display:none;">
+        <svg class="empty-state__icon" viewBox="0 0 40 40" fill="none" stroke="currentColor" stroke-width="1.5">
+          <rect x="4" y="10" width="32" height="22" rx="2"/>
+          <path d="M12 10V6M20 10V4M28 10V7"/>
+          <path d="M12 22h4M20 22h4"/>
+        </svg>
+        <div class="empty-state__title">No interactions yet</div>
+        <div class="empty-state__desc">The ops log is empty. Use the Chat screen to start a conversation — every response is logged asynchronously.</div>
+        <div class="empty-state__desc" style="font-family:var(--font-mono);font-size:12px;background:var(--color-surface-raised);border:1px solid var(--color-border);border-radius:var(--radius);padding:var(--sp-2) var(--sp-4);">interaction_logs · 0 rows</div>
+      </div>
+
+      <!-- Error state -->
+      <div id="ops-error" style="display:none;">
+        <div class="alert">
+          <svg class="alert__icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="8" cy="8" r="7"/><path d="M8 5v3M8 11v.5"/></svg>
+          <div class="alert__body">
+            <div class="alert__title">Failed to load insights</div>
+            <div class="alert__desc" id="ops-error-desc">—</div>
+            <button class="alert__retry" onclick="loadOpsInsights()">Retry</button>
+          </div>
+        </div>
+        <div id="ops-stale-banner" class="stale-banner" style="display:none;margin-top:var(--sp-4);">showing stale data from last successful load · <span id="ops-stale-time">—</span></div>
+      </div>
+
+      <!-- Loaded state (populated by renderOpsLoaded) -->
+      <div id="ops-loaded" style="display:none;">
+        <div class="metrics-row" id="ops-metrics"></div>
+        <div class="two-col" style="margin-top:var(--sp-6);">
+          <div>
+            <div class="section-head">
+              <span class="section-head__title">By agent_used</span>
+              <span class="section-head__meta" id="ops-by-agent-meta">n = 0</span>
+            </div>
+            <div class="bar-chart"><div class="bar-chart__rows" id="ops-by-agent-rows"></div></div>
+          </div>
+          <div>
+            <div class="section-head">
+              <span class="section-head__title">By interaction_type</span>
+              <span class="section-head__meta" id="ops-by-type-meta">n = 0</span>
+            </div>
+            <div class="bar-chart"><div class="bar-chart__rows" id="ops-by-type-rows"></div></div>
+          </div>
+        </div>
+        <div style="margin-top:var(--sp-6);">
+          <div class="section-head">
+            <span class="section-head__title">Recent interactions</span>
+            <span class="section-head__meta">last 20 · from interaction_logs</span>
+          </div>
+          <div class="data-table-wrap">
+            <table class="recent-table">
+              <thead>
+                <tr>
+                  <th>timestamp</th>
+                  <th>user_id</th>
+                  <th>agent_used</th>
+                  <th>interaction_type</th>
+                  <th>risk_level</th>
+                  <th>summary</th>
+                </tr>
+              </thead>
+              <tbody id="ops-recent-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
     </div>
   </div>
 
@@ -473,16 +657,20 @@
     function showPanel(hash) {
       document.querySelectorAll('.content-panel').forEach(p => p.style.display = 'none');
       document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+      const refreshBtn = document.getElementById('ops-refresh-btn');
       if (hash === '#ops') {
         document.getElementById('ops-panel').style.display = 'block';
         document.getElementById('nav-ops').classList.add('active');
         document.querySelector('.topbar__title').textContent = 'Ops Insights';
         document.querySelector('.topbar__meta').textContent = 'GET /ops/insights';
+        if (refreshBtn) refreshBtn.style.display = '';
+        maybeLoadOps();
       } else {
         document.getElementById('chat-panel').style.display = 'block';
         document.getElementById('nav-chat').classList.add('active');
         document.querySelector('.topbar__title').textContent = 'Chat';
         document.querySelector('.topbar__meta').textContent = 'POST /api/v1/chat';
+        if (refreshBtn) refreshBtn.style.display = 'none';
       }
     }
     window.addEventListener('hashchange', () => showPanel(location.hash));
@@ -686,6 +874,176 @@
       this.style.height = '';
       this.style.height = Math.min(this.scrollHeight, 120) + 'px';
     });
+
+    // ─── Ops Insights state + rendering ───────────────────────────────
+    let opsLastData = null;
+    let opsLastFetchTime = 0;
+    let opsInFlight = false;
+    const OPS_FRESH_MS = 60 * 1000;
+
+    function maybeLoadOps() {
+      const now = Date.now();
+      if (opsInFlight) return;
+      if (opsLastData && (now - opsLastFetchTime) < OPS_FRESH_MS) {
+        return;
+      }
+      loadOpsInsights();
+    }
+
+    function setOpsState(which) {
+      ['ops-skeleton','ops-empty','ops-error','ops-loaded'].forEach(id => {
+        const el = document.getElementById(id);
+        if (el) el.style.display = (id === 'ops-' + which) ? (id === 'ops-empty' ? 'flex' : 'block') : 'none';
+      });
+    }
+
+    function setOpsRefreshBtn(isRefreshing) {
+      const btn = document.getElementById('ops-refresh-btn');
+      if (!btn) return;
+      btn.disabled = !!isRefreshing;
+      btn.textContent = isRefreshing ? 'Refreshing…' : '↻ Refresh';
+    }
+
+    async function loadOpsInsights() {
+      if (opsInFlight) return;
+      opsInFlight = true;
+      setOpsRefreshBtn(true);
+      if (!opsLastData) setOpsState('skeleton');
+
+      try {
+        const res = await fetch('/ops/insights');
+        if (!res.ok) {
+          let detail = 'HTTP ' + res.status;
+          try { const body = await res.json(); if (body && body.detail) detail += ' · ' + (typeof body.detail === 'string' ? body.detail : (body.detail.error || JSON.stringify(body.detail))); } catch (_) {}
+          throw new Error(detail);
+        }
+        const data = await res.json();
+        opsLastData = data;
+        opsLastFetchTime = Date.now();
+        renderOps(data);
+      } catch (err) {
+        renderOpsError(err && err.message ? err.message : 'Network error');
+      } finally {
+        opsInFlight = false;
+        setOpsRefreshBtn(false);
+      }
+    }
+
+    function renderOps(data) {
+      const total = data.total_interactions || 0;
+      if (total === 0) {
+        setOpsState('empty');
+        return;
+      }
+      const metrics = [
+        {label: 'total interactions', value: total, sub: 'all time', color: null},
+        {label: 'high risk flagged',  value: data.high_risk_count || 0, sub: total ? ((100*(data.high_risk_count||0)/total).toFixed(1) + '% of total') : 'interactions', color: 'var(--color-risk-high)'},
+        {label: 'human escalations',  value: data.human_escalations || 0, sub: total ? ((100*(data.human_escalations||0)/total).toFixed(1) + '% of total') : 'redirected', color: 'var(--color-human)'},
+        {label: 'custom refusals',    value: data.custom_refusals || 0, sub: total ? ((100*(data.custom_refusals||0)/total).toFixed(1) + '% of total') : 'refused', color: null},
+      ];
+      document.getElementById('ops-metrics').innerHTML = metrics.map(m =>
+        '<div class="metric-card">' +
+          '<div class="metric-card__label">' + escapeHtml(m.label) + '</div>' +
+          '<div class="metric-card__value"' + (m.color ? ' style="color:' + m.color + '"' : '') + '>' + escapeHtml(String(m.value.toLocaleString())) + '</div>' +
+          '<div class="metric-card__sub">' + escapeHtml(m.sub) + '</div>' +
+        '</div>'
+      ).join('');
+
+      function renderBars(rowsEl, metaEl, dict) {
+        const entries = Object.entries(dict || {});
+        const max = entries.reduce((m,[,v]) => v > m ? v : m, 0);
+        const n = entries.reduce((s,[,v]) => s + v, 0);
+        metaEl.textContent = 'n = ' + n.toLocaleString();
+        if (entries.length === 0) { rowsEl.innerHTML = '<div class="col-mono">no data</div>'; return; }
+        entries.sort((a,b) => b[1] - a[1]);
+        rowsEl.innerHTML = entries.map(([k,v]) => {
+          const pct = max > 0 ? (v / max * 100) : 0;
+          return '<div class="bar-row">' +
+            '<span class="bar-row__label" title="' + escapeHtml(k) + '">' + escapeHtml(k) + '</span>' +
+            '<div class="bar-row__track"><div class="bar-row__fill" style="width:' + pct.toFixed(2) + '%;"></div></div>' +
+            '<span class="bar-row__count">' + escapeHtml(String(v)) + '</span>' +
+          '</div>';
+        }).join('');
+      }
+      renderBars(document.getElementById('ops-by-agent-rows'), document.getElementById('ops-by-agent-meta'), data.by_agent);
+      renderBars(document.getElementById('ops-by-type-rows'),  document.getElementById('ops-by-type-meta'),  data.by_interaction_type);
+
+      const rows = Array.isArray(data.recent_interactions) ? data.recent_interactions : [];
+      const tbody = document.getElementById('ops-recent-tbody');
+      tbody.innerHTML = rows.map(r => {
+        const ts = formatOpsTimestamp(r.timestamp);
+        const risk = r.risk_level;
+        let riskCell;
+        if (risk === 'HIGH')        riskCell = '<span class="badge badge--risk-high badge--dot">HIGH</span>';
+        else if (risk === 'MEDIUM') riskCell = '<span class="badge badge--risk-med badge--dot">MEDIUM</span>';
+        else if (risk === 'LOW')    riskCell = '<span class="badge badge--risk-low badge--dot">LOW</span>';
+        else                        riskCell = '<span class="risk-none">—</span>';
+        const agentClass = (r.agent_used === 'ESCALATION') ? 'badge--human' : 'badge--routing';
+        const summary = r.summary ? (r.summary.length > 60 ? r.summary.slice(0,60) + '…' : r.summary) : '';
+        return '<tr>' +
+          '<td class="col-mono">' + escapeHtml(ts) + '</td>' +
+          '<td class="col-mono">' + escapeHtml(r.user_id || '') + '</td>' +
+          '<td><span class="badge ' + agentClass + ' badge--dot">' + escapeHtml(r.agent_used || '') + '</span></td>' +
+          '<td class="col-mono">' + escapeHtml(r.interaction_type || '') + '</td>' +
+          '<td>' + riskCell + '</td>' +
+          '<td class="cell-summary" title="' + escapeHtml(r.summary || '') + '">' + escapeHtml(summary) + '</td>' +
+        '</tr>';
+      }).join('');
+
+      const loadedEl = document.getElementById('ops-loaded');
+      loadedEl.classList.remove('is-stale');
+      setOpsState('loaded');
+    }
+
+    function renderOpsError(message) {
+      const desc = document.getElementById('ops-error-desc');
+      if (desc) desc.textContent = message || 'unknown error';
+
+      setOpsState('error');
+
+      const loadedEl = document.getElementById('ops-loaded');
+      const staleBanner = document.getElementById('ops-stale-banner');
+      const staleTime = document.getElementById('ops-stale-time');
+      if (opsLastData) {
+        renderOpsLoadedStale(opsLastData);
+        loadedEl.style.display = 'block';
+        loadedEl.classList.add('is-stale');
+        if (staleBanner) staleBanner.style.display = 'block';
+        if (staleTime) staleTime.textContent = new Date(opsLastFetchTime).toLocaleString();
+      } else {
+        loadedEl.classList.remove('is-stale');
+        if (staleBanner) staleBanner.style.display = 'none';
+      }
+    }
+
+    function renderOpsLoadedStale(data) {
+      const total = data.total_interactions || 0;
+      const metrics = [
+        {label: 'total interactions', value: total, color: null},
+        {label: 'high risk flagged',  value: data.high_risk_count || 0, color: 'var(--color-risk-high)'},
+        {label: 'human escalations',  value: data.human_escalations || 0, color: 'var(--color-human)'},
+        {label: 'custom refusals',    value: data.custom_refusals || 0, color: null},
+      ];
+      document.getElementById('ops-metrics').innerHTML = metrics.map(m =>
+        '<div class="metric-card">' +
+          '<div class="metric-card__label">' + escapeHtml(m.label) + '</div>' +
+          '<div class="metric-card__value"' + (m.color ? ' style="color:' + m.color + '"' : '') + '>' + escapeHtml(String((m.value||0).toLocaleString())) + '</div>' +
+          '<div class="metric-card__sub">(stale)</div>' +
+        '</div>'
+      ).join('');
+    }
+
+    function formatOpsTimestamp(iso) {
+      if (!iso) return '';
+      try {
+        const d = new Date(iso);
+        if (isNaN(d.getTime())) return iso;
+        const hh = String(d.getHours()).padStart(2,'0');
+        const mm = String(d.getMinutes()).padStart(2,'0');
+        const ss = String(d.getSeconds()).padStart(2,'0');
+        return hh + ':' + mm + ':' + ss;
+      } catch (_) { return iso; }
+    }
   </script>
 
 </body>
