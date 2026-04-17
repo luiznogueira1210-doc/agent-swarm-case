@@ -147,6 +147,246 @@
       overflow-y: auto;
       padding: var(--sp-6);
     }
+
+    /* ─── Chat layout ────────────────────────────────────────────────── */
+    #chat-panel {
+      display: flex;
+      flex-direction: column;
+      padding: 0;
+      overflow: hidden;
+    }
+    .chat-area {
+      flex: 1;
+      overflow-y: auto;
+      padding: var(--sp-6);
+      display: flex;
+      flex-direction: column;
+      gap: var(--sp-5);
+    }
+
+    /* ─── Message bubble ─────────────────────────────────────────────── */
+    .message { display: flex; flex-direction: column; max-width: 760px; }
+    .message--user { align-self: flex-end; align-items: flex-end; }
+    .message--agent { align-self: flex-start; align-items: flex-start; }
+    .message__meta {
+      display: flex;
+      align-items: center;
+      gap: var(--sp-2);
+      margin-bottom: var(--sp-1);
+      font-size: 11px;
+      color: var(--color-primary-muted);
+      font-family: var(--font-mono);
+    }
+    .message__bubble {
+      padding: var(--sp-3) var(--sp-4);
+      border: 1px solid var(--color-border);
+      border-radius: var(--radius);
+      font-size: 14px;
+      line-height: 1.55;
+      background: var(--color-bg);
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+    .message--user .message__bubble {
+      background: var(--color-primary);
+      color: var(--color-surface);
+      border-color: var(--color-primary);
+    }
+    .message__bubble--error {
+      border-color: var(--color-risk-high);
+      background: var(--color-risk-high-bg);
+      color: var(--color-risk-high);
+      font-size: 13.5px;
+      font-family: var(--font-mono);
+    }
+    .message__badges {
+      display: flex;
+      flex-wrap: wrap;
+      gap: var(--sp-2);
+      margin-top: var(--sp-2);
+    }
+
+    /* ─── Badges ─────────────────────────────────────────────────────── */
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 2px 8px;
+      border-radius: var(--radius);
+      font-size: 11px;
+      font-weight: 500;
+      font-family: var(--font-mono);
+      line-height: 1.6;
+      border: 1px solid transparent;
+    }
+    .badge--routing   { background: var(--color-risk-low-bg);    color: var(--color-risk-low);    border-color: #bfcfed; }
+    .badge--risk-low  { background: var(--color-risk-clear-bg);  color: var(--color-risk-clear);  border-color: #b3d9c2; }
+    .badge--risk-med  { background: var(--color-risk-medium-bg); color: var(--color-risk-medium); border-color: #f0d9a0; }
+    .badge--risk-high { background: var(--color-risk-high-bg);   color: var(--color-risk-high);   border-color: #f5b8b8; }
+    .badge--human     { background: var(--color-human-bg);       color: var(--color-human);       border-color: #c4b5fd; }
+    .badge--dot::before { content: ''; display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+
+    /* ─── Risk detail panel ──────────────────────────────────────────── */
+    .risk-panel {
+      margin-top: var(--sp-3);
+      padding: var(--sp-3) var(--sp-4);
+      border: 1px solid var(--color-border);
+      border-radius: var(--radius);
+      background: var(--color-surface);
+      font-size: 12.5px;
+      max-width: 600px;
+    }
+    .risk-panel__label {
+      font-size: 10px;
+      font-weight: 600;
+      font-family: var(--font-mono);
+      color: var(--color-primary-muted);
+      text-transform: uppercase;
+      letter-spacing: 0.6px;
+      margin-bottom: var(--sp-2);
+    }
+    .risk-panel__signals { display: flex; flex-wrap: wrap; gap: var(--sp-2); margin-bottom: var(--sp-2); }
+    .signal-tag {
+      padding: 2px 7px;
+      border-radius: var(--radius);
+      font-size: 11px;
+      font-family: var(--font-mono);
+      background: var(--color-surface-raised);
+      border: 1px solid var(--color-border);
+      color: var(--color-primary-muted);
+    }
+    .risk-panel__reasoning { color: var(--color-primary-muted); line-height: 1.5; font-size: 12.5px; }
+
+    /* ─── Typing indicator ───────────────────────────────────────────── */
+    .typing-indicator {
+      display: flex;
+      align-items: center;
+      gap: var(--sp-3);
+      padding: var(--sp-3) var(--sp-4);
+      border: 1px solid var(--color-border);
+      border-radius: var(--radius);
+      background: var(--color-bg);
+      width: fit-content;
+    }
+    .typing-dots { display: flex; gap: 4px; }
+    .typing-dots span {
+      width: 6px; height: 6px; border-radius: 50%;
+      background: var(--color-border-strong);
+      animation: bounce 1.2s infinite;
+    }
+    .typing-dots span:nth-child(2) { animation-delay: 0.2s; }
+    .typing-dots span:nth-child(3) { animation-delay: 0.4s; }
+    @keyframes bounce { 0%,60%,100% { transform: translateY(0); } 30% { transform: translateY(-5px); } }
+    .typing-label { font-size: 12px; font-family: var(--font-mono); color: var(--color-primary-muted); }
+
+    /* ─── Input bar ──────────────────────────────────────────────────── */
+    .input-bar {
+      background: var(--color-bg);
+      border-top: 1px solid var(--color-border);
+      padding: var(--sp-4) var(--sp-6);
+      display: flex;
+      gap: var(--sp-3);
+      flex-shrink: 0;
+      align-items: flex-end;
+    }
+    .input-bar__field {
+      flex: 1;
+      padding: var(--sp-3) var(--sp-4);
+      border: 1px solid var(--color-border);
+      border-radius: var(--radius);
+      font-family: var(--font-sans);
+      font-size: 14px;
+      background: var(--color-surface);
+      color: var(--color-primary);
+      outline: none;
+      resize: none;
+      overflow-y: auto;
+      max-height: 120px;
+      line-height: 1.5;
+    }
+    .input-bar__field:focus { border-color: var(--color-border-strong); }
+    .input-bar__field:disabled { opacity: 0.5; cursor: not-allowed; }
+    .input-bar__send {
+      padding: var(--sp-3) var(--sp-5);
+      background: var(--color-primary);
+      color: var(--color-surface);
+      border: none;
+      border-radius: var(--radius);
+      font-family: var(--font-sans);
+      font-size: 13.5px;
+      font-weight: 500;
+      cursor: pointer;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+    .input-bar__send:hover:not(:disabled) { background: var(--color-primary-muted); }
+    .input-bar__send:disabled { background: var(--color-border); color: var(--color-border-strong); cursor: not-allowed; }
+
+    /* ─── Empty state ────────────────────────────────────────────────── */
+    .empty-state {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: var(--sp-4);
+      max-width: 440px;
+      text-align: center;
+      margin: auto;
+    }
+    .empty-state__icon { width: 40px; height: 40px; color: var(--color-border-strong); }
+    .empty-state__title { font-size: 16px; font-weight: 600; }
+    .empty-state__desc { font-size: 13.5px; color: var(--color-primary-muted); line-height: 1.55; }
+    .empty-state__agents { display: flex; gap: var(--sp-2); flex-wrap: wrap; justify-content: center; }
+    .suggestion-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: var(--sp-3);
+      width: 100%;
+      max-width: 480px;
+    }
+    .suggestion-card {
+      padding: var(--sp-3) var(--sp-4);
+      border: 1px solid var(--color-border);
+      border-radius: var(--radius);
+      background: var(--color-bg);
+      font-size: 13px;
+      cursor: pointer;
+      text-align: left;
+      line-height: 1.45;
+    }
+    .suggestion-card:hover { border-color: var(--color-border-strong); }
+    .suggestion-card__label {
+      font-size: 10px;
+      font-family: var(--font-mono);
+      color: var(--color-primary-muted);
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      margin-bottom: 4px;
+    }
+
+    /* ─── New Session button ─────────────────────────────────────────── */
+    .btn-new-session {
+      padding: 5px 12px;
+      border: 1px solid var(--color-border);
+      border-radius: var(--radius);
+      background: var(--color-bg);
+      font-family: var(--font-sans);
+      font-size: 12px;
+      font-weight: 500;
+      color: var(--color-primary-muted);
+      cursor: pointer;
+    }
+    .btn-new-session:hover { border-color: var(--color-border-strong); color: var(--color-primary); }
+
+    /* ─── Session divider label ──────────────────────────────────────── */
+    .session-label {
+      text-align: center;
+      font-size: 11px;
+      font-family: var(--font-mono);
+      color: var(--color-border-strong);
+      border-top: 1px solid var(--color-border);
+      padding-top: var(--sp-3);
+      margin-top: var(--sp-2);
+    }
   </style>
 </head>
 <body>
@@ -176,11 +416,53 @@
   <div class="main">
     <header class="topbar">
       <span class="topbar__title">Chat</span>
-      <span class="topbar__meta">POST /api/v1/chat</span>
+      <div style="display:flex;align-items:center;gap:var(--sp-3);">
+        <span class="topbar__meta">POST /api/v1/chat</span>
+        <button class="btn-new-session" id="btn-new-session" style="display:none" onclick="newSession()">New Session</button>
+      </div>
     </header>
 
-    <div id="chat-panel" class="content-panel">
-      <!-- Phase 2 will populate this -->
+    <div id="chat-panel" style="flex:1;display:flex;flex-direction:column;overflow:hidden;">
+      <div class="chat-area" id="chat-area">
+        <!-- Empty state — shown when no messages -->
+        <div id="empty-state" class="empty-state">
+          <svg class="empty-state__icon" viewBox="0 0 40 40" fill="none" stroke="currentColor" stroke-width="1.5">
+            <rect x="4" y="4" width="32" height="24" rx="2"/>
+            <path d="M14 28l-6 8v-8"/>
+          </svg>
+          <div class="empty-state__title">New session</div>
+          <div class="empty-state__desc">Send a message to start. The swarm will route your request to the most appropriate agent automatically.</div>
+          <div class="empty-state__agents">
+            <span class="badge badge--routing">CustomerSupportAgent</span>
+            <span class="badge badge--routing">KnowledgeAgent</span>
+            <span class="badge badge--routing">HumanRedirectAgent</span>
+            <span class="badge badge--routing">CUSTOM</span>
+          </div>
+        </div>
+        <div class="suggestion-grid" id="suggestion-grid">
+          <div class="suggestion-card" onclick="fillSuggestion(this)">
+            <div class="suggestion-card__label">account</div>
+            What is my current account balance?
+          </div>
+          <div class="suggestion-card" onclick="fillSuggestion(this)">
+            <div class="suggestion-card__label">knowledge</div>
+            What documents do I need for a business loan?
+          </div>
+          <div class="suggestion-card" onclick="fillSuggestion(this)">
+            <div class="suggestion-card__label">support</div>
+            I can't access my account since yesterday.
+          </div>
+          <div class="suggestion-card" onclick="fillSuggestion(this)">
+            <div class="suggestion-card__label">custom</div>
+            Help me with something outside the platform.
+          </div>
+        </div>
+      </div>
+      <!-- Input bar — always visible -->
+      <div class="input-bar">
+        <textarea id="chat-input" class="input-bar__field" rows="1" placeholder="Type a message…"></textarea>
+        <button id="send-btn" class="input-bar__send" onclick="sendMessage()">Send</button>
+      </div>
     </div>
     <div id="ops-panel" class="content-panel" style="display:none">
       <!-- Phase 3 will populate this -->
@@ -205,6 +487,205 @@
     }
     window.addEventListener('hashchange', () => showPanel(location.hash));
     showPanel(location.hash || '#chat');
+
+    // ─── Chat state ───────────────────────────────────────────────────
+    let messages = [];
+    let loading = false;
+
+    // ─── Helpers ──────────────────────────────────────────────────────
+    function fmt(d) {
+      return d.getHours().toString().padStart(2,'0') + ':' + d.getMinutes().toString().padStart(2,'0');
+    }
+
+    function getRoutingBadgeClass(agentLabel) {
+      if (agentLabel === 'human_redirect') return 'badge--human';
+      return 'badge--routing';
+    }
+
+    function getRiskBadgeClass(riskLevel) {
+      if (riskLevel === 'LOW')    return 'badge--risk-low';
+      if (riskLevel === 'MEDIUM') return 'badge--risk-med';
+      if (riskLevel === 'HIGH')   return 'badge--risk-high';
+      return '';
+    }
+
+    function escapeHtml(s) {
+      return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+    }
+
+    // ─── Empty / non-empty state toggle ──────────────────────────────
+    function setEmptyState(empty) {
+      document.getElementById('empty-state').style.display    = empty ? 'flex' : 'none';
+      document.getElementById('suggestion-grid').style.display = empty ? 'grid' : 'none';
+      document.getElementById('btn-new-session').style.display = empty ? 'none' : '';
+    }
+
+    // ─── Suggestion card click ────────────────────────────────────────
+    function fillSuggestion(card) {
+      const label = card.querySelector('.suggestion-card__label');
+      const text = card.textContent.replace(label.textContent, '').trim();
+      const input = document.getElementById('chat-input');
+      input.value = text;
+      input.focus();
+    }
+
+    // ─── New Session ──────────────────────────────────────────────────
+    function newSession() {
+      messages = [];
+      const area = document.getElementById('chat-area');
+      Array.from(area.children).forEach(child => {
+        if (!child.id || (child.id !== 'empty-state' && child.id !== 'suggestion-grid')) {
+          child.remove();
+        }
+      });
+      setEmptyState(true);
+    }
+
+    // ─── Append typing indicator ──────────────────────────────────────
+    function showTyping() {
+      const area = document.getElementById('chat-area');
+      const el = document.createElement('div');
+      el.id = 'typing-indicator';
+      el.className = 'typing-indicator';
+      el.innerHTML = '<div class="typing-dots"><span></span><span></span><span></span></div><span class="typing-label">agent responding\u2026</span>';
+      area.appendChild(el);
+      area.scrollTop = area.scrollHeight;
+    }
+
+    function removeTyping() {
+      const el = document.getElementById('typing-indicator');
+      if (el) el.remove();
+    }
+
+    // ─── Render a message bubble ──────────────────────────────────────
+    function renderMessage(role, text, metadata) {
+      const area = document.getElementById('chat-area');
+      const now = new Date();
+      const el = document.createElement('div');
+      el.className = 'message message--' + role;
+
+      if (role === 'user') {
+        el.innerHTML =
+          '<div class="message__meta">you \u00b7 ' + fmt(now) + '</div>' +
+          '<div class="message__bubble">' + escapeHtml(text) + '</div>';
+      } else if (role === 'error') {
+        el.className = 'message message--agent';
+        el.innerHTML =
+          '<div class="message__meta">agent \u00b7 ' + fmt(now) + ' \u00b7 error</div>' +
+          '<div class="message__bubble message__bubble--error">' +
+            escapeHtml('error: HTTP ' + metadata.status + ' \u00b7 ' + metadata.errorText) +
+          '</div>';
+      } else {
+        const agentLabel  = (metadata && metadata.agent) ? metadata.agent : 'agent';
+        const riskLevel   = metadata && metadata.risk_level;
+        const signals     = metadata && metadata.signals;
+        const reasoning   = metadata && metadata.reasoning;
+
+        const routingClass = getRoutingBadgeClass(agentLabel);
+        let badgesHtml = '<span class="badge ' + routingClass + ' badge--dot">' + escapeHtml(agentLabel) + '</span>';
+
+        if (riskLevel) {
+          const riskClass = getRiskBadgeClass(riskLevel);
+          if (riskClass) {
+            badgesHtml += '<span class="badge ' + riskClass + ' badge--dot">risk: ' + escapeHtml(riskLevel) + '</span>';
+          }
+        }
+
+        let riskPanelHtml = '';
+        if (riskLevel === 'HIGH' && signals && reasoning) {
+          const signalTags = signals.map(s => '<span class="signal-tag">' + escapeHtml(s) + '</span>').join('');
+          riskPanelHtml =
+            '<div class="risk-panel">' +
+              '<div class="risk-panel__label">Risk signals</div>' +
+              '<div class="risk-panel__signals">' + signalTags + '</div>' +
+              '<div class="risk-panel__reasoning">' + escapeHtml(reasoning) + '</div>' +
+            '</div>';
+        }
+
+        el.innerHTML =
+          '<div class="message__meta">agent \u00b7 ' + fmt(now) + '</div>' +
+          '<div class="message__bubble">' + escapeHtml(text) + '</div>' +
+          '<div class="message__badges">' + badgesHtml + '</div>' +
+          riskPanelHtml;
+      }
+
+      area.appendChild(el);
+      area.scrollTop = area.scrollHeight;
+    }
+
+    // ─── Send message ─────────────────────────────────────────────────
+    async function sendMessage() {
+      if (loading) return;
+      const input = document.getElementById('chat-input');
+      const text = input.value.trim();
+      if (!text) return;
+
+      if (messages.length === 0) {
+        setEmptyState(false);
+        const area = document.getElementById('chat-area');
+        const label = document.createElement('div');
+        label.className = 'session-label';
+        const now = new Date();
+        label.textContent = 'Session started \u00b7 ' +
+          now.toLocaleDateString('en-GB', {day:'numeric', month:'short', year:'numeric'}) + ', ' + fmt(now);
+        area.appendChild(label);
+      }
+
+      input.value = '';
+      input.style.height = '';
+      messages.push({role:'user', text});
+      renderMessage('user', text, null);
+
+      loading = true;
+      document.getElementById('send-btn').disabled = true;
+      input.disabled = true;
+      showTyping();
+
+      try {
+        const res = await fetch('/api/v1/chat', {
+          method: 'POST',
+          headers: {'Content-Type': 'application/json'},
+          body: JSON.stringify({message: text, user_id: 'guest'}),
+        });
+
+        removeTyping();
+
+        if (!res.ok) {
+          let errorText = 'Service temporarily unavailable';
+          try {
+            const body = await res.json();
+            errorText = (body.detail && body.detail.error) ? body.detail.error : errorText;
+          } catch (_) {}
+          renderMessage('error', '', {status: res.status, errorText});
+        } else {
+          const data = await res.json();
+          messages.push({role:'agent', text: data.response, metadata: data.metadata});
+          renderMessage('agent', data.response, data.metadata || {});
+        }
+      } catch (err) {
+        removeTyping();
+        renderMessage('error', '', {status: 0, errorText: err.message || 'Network error'});
+      } finally {
+        loading = false;
+        document.getElementById('send-btn').disabled = false;
+        input.disabled = false;
+        input.focus();
+      }
+    }
+
+    // ─── Enter key handler ────────────────────────────────────────────
+    document.getElementById('chat-input').addEventListener('keydown', function(e) {
+      if (e.key === 'Enter' && !e.shiftKey) {
+        e.preventDefault();
+        sendMessage();
+      }
+    });
+
+    // ─── Textarea auto-resize ─────────────────────────────────────────
+    document.getElementById('chat-input').addEventListener('input', function() {
+      this.style.height = '';
+      this.style.height = Math.min(this.scrollHeight, 120) + 'px';
+    });
   </script>
 
 </body>

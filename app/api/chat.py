@@ -45,8 +45,8 @@ async def run_ops_intelligence(
 
 def _dispatch(agent_type: AgentType, message: str, user_id: str) -> tuple:
     """
-    Returns (response_text, agent_label, risk_level_or_none).
-    risk_level is a string ("LOW"/"MEDIUM"/"HIGH") or None if Risk Agent did not run.
+    Returns (response_text, agent_label, assessment_or_none).
+    assessment is a RiskAssessment object or None if Risk Agent did not run.
     """
     if agent_type == AgentType.KNOWLEDGE:
         from app.agents.knowledge_agent import KnowledgeAgent
@@ -54,11 +54,10 @@ def _dispatch(agent_type: AgentType, message: str, user_id: str) -> tuple:
 
     if agent_type == AgentType.CUSTOMER_SUPPORT:
         from app.agents.customer_support_agent import CustomerSupportAgent
-        result = CustomerSupportAgent().run(message, user_id)
+        result, assessment = CustomerSupportAgent().run(message, user_id)
         if isinstance(result, dict):
-            risk_level = result.get("risk_level") if isinstance(result, dict) else None
-            return json.dumps(result), "human_redirect", risk_level
-        return result, "customer_support", None
+            return json.dumps(result), "human_redirect", assessment
+        return result, "customer_support", assessment
 
     if agent_type == AgentType.ESCALATION:
         from app.agents.human_redirect_agent import HumanRedirectAgent
@@ -88,19 +87,28 @@ async def chat(request: ChatRequest, background_tasks: BackgroundTasks):
         # ──────────────────────────────────────────────────────────────────
 
         agent_type = RouterAgent().classify(effective_message)
-        response_text, agent_label, risk_level = _dispatch(agent_type, effective_message, request.user_id)
+        response_text, agent_label, assessment = _dispatch(agent_type, effective_message, request.user_id)
         background_tasks.add_task(
             run_ops_intelligence,
             request.user_id,
             agent_label,
             effective_message,
             response_text,
-            risk_level,
+            assessment.risk_level if assessment else None,
         )
+        if assessment is not None:
+            metadata = {
+                "agent": agent_label,
+                "risk_level": assessment.risk_level,
+                "signals": assessment.signals,
+                "reasoning": assessment.reasoning,
+            }
+        else:
+            metadata = {"agent": agent_label}
         return ChatResponse(
             agent_used=agent_type,
             response=response_text,
-            metadata={"agent": agent_label},
+            metadata=metadata,
         )
     except Exception as e:
         logger.error("Chat endpoint error: %s", e)

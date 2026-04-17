@@ -70,7 +70,7 @@ class CustomerSupportAgent:
         msg_lower = message.lower()
         if any(kw in msg_lower for kw in _ESCALATION_KEYWORDS):
             from app.agents.human_redirect_agent import HumanRedirectAgent
-            return HumanRedirectAgent().run(message, user_id)
+            return HumanRedirectAgent().run(message, user_id), None
 
         try:
             llm = get_llm(temperature=0.0)
@@ -87,7 +87,7 @@ class CustomerSupportAgent:
             # Post-LLM escalation check
             if "ESCALATE" in output.upper():
                 from app.agents.human_redirect_agent import HumanRedirectAgent
-                return HumanRedirectAgent().run(message, user_id)
+                return HumanRedirectAgent().run(message, user_id), None
 
             # Post-executor risk evaluation — always run after every AgentExecutor run
             account_data = get_account_status.func(user_id)
@@ -96,9 +96,9 @@ class CustomerSupportAgent:
             assessment = RiskAgent().run(user_id, account_data, transaction_data, message)
             if assessment.risk_level == "HIGH":
                 from app.agents.human_redirect_agent import HumanRedirectAgent
-                return HumanRedirectAgent().run(message, user_id, context=assessment.human_briefing)
+                return HumanRedirectAgent().run(message, user_id, context=assessment.human_briefing), assessment
 
-            return output
+            return output, assessment
         except Exception as exc:
             logger.error("CustomerSupportAgent error: %s", exc)
-            return "Sorry, I encountered an error processing your request: {}".format(exc)
+            return "Sorry, I encountered an error processing your request: {}".format(exc), None
