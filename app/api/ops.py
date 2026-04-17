@@ -20,8 +20,14 @@ async def get_insights() -> dict:
     Response shape:
     {
         "total_interactions": 12,
-        "by_agent": {"customer_support": 5, "knowledge": 4, "human_redirect": 2, "custom": 1},
-        "by_interaction_type": {"account_inquiry": 3, "transaction_inquiry": 2, ...}
+        "high_risk_count": 3,
+        "human_escalations": 2,
+        "custom_refusals": 1,
+        "by_agent": {"CUSTOMER_SUPPORT": 5, "KNOWLEDGE": 4},
+        "by_interaction_type": {"account_inquiry": 3, "knowledge_query": 4},
+        "recent_interactions": [{"id": 12, "timestamp": "...", "user_id": "...",
+                                  "agent_used": "...", "interaction_type": "...",
+                                  "risk_level": "HIGH"|"MEDIUM"|"LOW"|null, "summary": "..."}]
     }
     """
     conn = get_ops_connection()
@@ -39,8 +45,48 @@ async def get_insights() -> dict:
     ).fetchall()
     by_interaction_type = {row["interaction_type"]: row["cnt"] for row in by_type_rows}
 
+    high_risk_row = conn.execute(
+        "SELECT COUNT(*) AS cnt FROM interaction_logs WHERE risk_level = 'HIGH'"
+    ).fetchone()
+    high_risk_count = high_risk_row["cnt"] if high_risk_row else 0
+
+    human_esc_row = conn.execute(
+        "SELECT COUNT(*) AS cnt FROM interaction_logs WHERE agent_used = 'ESCALATION'"
+    ).fetchone()
+    human_escalations = human_esc_row["cnt"] if human_esc_row else 0
+
+    custom_refusal_row = conn.execute(
+        "SELECT COUNT(*) AS cnt FROM interaction_logs WHERE agent_used = 'CUSTOM'"
+    ).fetchone()
+    custom_refusals = custom_refusal_row["cnt"] if custom_refusal_row else 0
+
+    recent_rows = conn.execute(
+        """
+        SELECT id, timestamp, user_id, agent_used, interaction_type, risk_level, summary
+        FROM interaction_logs
+        ORDER BY id DESC
+        LIMIT 20
+        """
+    ).fetchall()
+    recent_interactions = [
+        {
+            "id": row["id"],
+            "timestamp": row["timestamp"],
+            "user_id": row["user_id"],
+            "agent_used": row["agent_used"],
+            "interaction_type": row["interaction_type"],
+            "risk_level": row["risk_level"],
+            "summary": row["summary"],
+        }
+        for row in recent_rows
+    ]
+
     return {
         "total_interactions": total,
+        "high_risk_count": high_risk_count,
+        "human_escalations": human_escalations,
+        "custom_refusals": custom_refusals,
         "by_agent": by_agent,
         "by_interaction_type": by_interaction_type,
+        "recent_interactions": recent_interactions,
     }
