@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AgentSwarm</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet" />
+  <style>
+    /* ─── Design Tokens ──────────────────────────────────────────────── */
+    :root {
+      /* Brand */
+      --color-primary:        #111111;
+      --color-primary-muted:  #3d3d3d;
+      --color-surface:        #F7F5F2;
+      --color-surface-raised: #EDEAE6;
+      --color-bg:             #FFFFFF;
+      --color-border:         #D8D4CE;
+      --color-border-strong:  #B8B3AC;
+
+      /* Semantic — risk / status only */
+      --color-risk-low:       #1A56DB;
+      --color-risk-low-bg:    #EBF1FF;
+      --color-risk-clear:     #187A46;
+      --color-risk-clear-bg:  #E6F4ED;
+      --color-risk-medium:    #92600A;
+      --color-risk-medium-bg: #FEF3E2;
+      --color-risk-high:      #B91C1C;
+      --color-risk-high-bg:   #FEE2E2;
+      --color-human:          #6D28D9;
+      --color-human-bg:       #EDE9FE;
+
+      /* Typography */
+      --font-sans: 'DM Sans', system-ui, sans-serif;
+      --font-mono: 'DM Mono', 'Courier New', monospace;
+
+      /* Spacing */
+      --sp-1:  4px;
+      --sp-2:  8px;
+      --sp-3:  12px;
+      --sp-4:  16px;
+      --sp-5:  20px;
+      --sp-6:  24px;
+      --sp-8:  32px;
+      --sp-10: 40px;
+      --sp-12: 48px;
+
+      /* Sizing */
+      --sidebar-w: 220px;
+      --radius:    4px;
+    }
+
+    /* ─── Reset ──────────────────────────────────────────────────────── */
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: var(--font-sans);
+      background: var(--color-surface);
+      color: var(--color-primary);
+      min-height: 100vh;
+      display: flex;
+    }
+
+    /* ─── Sidebar ────────────────────────────────────────────────────── */
+    .sidebar {
+      width: var(--sidebar-w);
+      background: var(--color-primary);
+      color: var(--color-surface);
+      display: flex;
+      flex-direction: column;
+      flex-shrink: 0;
+      height: 100vh;
+      position: sticky;
+      top: 0;
+    }
+    .sidebar__brand {
+      padding: var(--sp-5) var(--sp-5);
+      font-size: 17px;
+      font-weight: 600;
+      letter-spacing: -0.3px;
+      border-bottom: 1px solid #2a2a2a;
+    }
+    .sidebar__brand span {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: #888;
+      display: block;
+      margin-top: 2px;
+      font-weight: 400;
+      letter-spacing: 0;
+    }
+    .sidebar__nav { flex: 1; padding: var(--sp-3) 0; }
+    .nav-item {
+      display: flex;
+      align-items: center;
+      gap: var(--sp-3);
+      padding: var(--sp-2) var(--sp-5);
+      font-size: 13.5px;
+      font-weight: 500;
+      color: #aaa;
+      cursor: pointer;
+      border-left: 2px solid transparent;
+      transition: color 0.1s, border-color 0.1s;
+    }
+    .nav-item:hover { color: var(--color-surface); }
+    .nav-item.active { color: var(--color-surface); border-left-color: #fff; }
+    .nav-item__icon { width: 14px; height: 14px; opacity: 0.7; }
+    .sidebar__footer {
+      padding: var(--sp-4) var(--sp-5);
+      border-top: 1px solid #2a2a2a;
+      font-size: 11px;
+      color: #555;
+      font-family: var(--font-mono);
+    }
+
+    /* ─── Main layout ────────────────────────────────────────────────── */
+    .main {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      height: 100vh;
+      overflow: hidden;
+    }
+    .topbar {
+      background: var(--color-bg);
+      border-bottom: 1px solid var(--color-border);
+      padding: 0 var(--sp-6);
+      height: 52px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-shrink: 0;
+    }
+    .topbar__title { font-size: 14px; font-weight: 600; }
+    .topbar__meta { font-size: 12px; color: var(--color-primary-muted); font-family: var(--font-mono); }
+
+    /* ─── Content panels ─────────────────────────────────────────────── */
+    .content-panel {
+      flex: 1;
+      overflow-y: auto;
+      padding: var(--sp-6);
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Sidebar -->
+  <aside class="sidebar">
+    <div class="sidebar__brand">
+      AgentSwarm
+      <span>v1.0.0 · api/v1</span>
+    </div>
+    <nav class="sidebar__nav">
+      <div class="nav-item active" id="nav-chat" onclick="location.hash='#chat'">
+        <svg class="nav-item__icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M2 2h12v9H9l-3 3v-3H2z"/></svg>
+        Chat
+      </div>
+      <div class="nav-item" id="nav-ops" onclick="location.hash='#ops'">
+        <svg class="nav-item__icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="2" y="9" width="3" height="5"/><rect x="6.5" y="5" width="3" height="9"/><rect x="11" y="2" width="3" height="12"/></svg>
+        Ops Insights
+      </div>
+    </nav>
+    <div class="sidebar__footer">
+      session · guest
+    </div>
+  </aside>
+
+  <!-- Main -->
+  <div class="main">
+    <header class="topbar">
+      <span class="topbar__title">Chat</span>
+      <span class="topbar__meta">POST /api/v1/chat</span>
+    </header>
+
+    <div id="chat-panel" class="content-panel">
+      <!-- Phase 2 will populate this -->
+    </div>
+    <div id="ops-panel" class="content-panel" style="display:none">
+      <!-- Phase 3 will populate this -->
+    </div>
+  </div>
+
+  <script>
+    function showPanel(hash) {
+      document.querySelectorAll('.content-panel').forEach(p => p.style.display = 'none');
+      document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+      if (hash === '#ops') {
+        document.getElementById('ops-panel').style.display = 'block';
+        document.getElementById('nav-ops').classList.add('active');
+        document.querySelector('.topbar__title').textContent = 'Ops Insights';
+        document.querySelector('.topbar__meta').textContent = 'GET /ops/insights';
+      } else {
+        document.getElementById('chat-panel').style.display = 'block';
+        document.getElementById('nav-chat').classList.add('active');
+        document.querySelector('.topbar__title').textContent = 'Chat';
+        document.querySelector('.topbar__meta').textContent = 'POST /api/v1/chat';
+      }
+    }
+    window.addEventListener('hashchange', () => showPanel(location.hash));
+    showPanel(location.hash || '#chat');
+  </script>
+
+</body>
+</html>

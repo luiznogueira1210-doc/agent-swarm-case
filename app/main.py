@@ -2,7 +2,8 @@ from contextlib import asynccontextmanager
 import logging
 
 from fastapi import FastAPI
-from fastapi.responses import JSONResponse
+from fastapi.responses import FileResponse, JSONResponse
+from fastapi.staticfiles import StaticFiles
 
 from app.api.chat import chat_router
 from app.api.ops import ops_router
@@ -38,3 +39,10 @@ async def generic_exception_handler(request, exc):
 
 app.include_router(chat_router, prefix="")
 app.include_router(ops_router, prefix="/ops")
+
+app.mount("/static", StaticFiles(directory="app/static"), name="static")
+
+
+@app.get("/")
+async def root():
+    return FileResponse("app/static/index.html")
