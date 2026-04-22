@@ -94,8 +94,9 @@ def scrape_url(url: str) -> str:
 
 def get_embeddings() -> GoogleGenerativeAIEmbeddings:
     api_key = os.getenv("GEMINI_API_KEY")
+    from app.rag.retriever import EMBEDDING_MODEL
     return GoogleGenerativeAIEmbeddings(
-        model="models/embedding-001",
+        model=EMBEDDING_MODEL,
         google_api_key=api_key,
         client_options={"api_endpoint": "generativelanguage.googleapis.com"},
     )

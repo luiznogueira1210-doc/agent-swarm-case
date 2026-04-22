@@ -83,8 +83,10 @@ def test_high_risk():
 def test_high_risk_triggers_human_redirect():
     """CustomerSupportAgent.run with user_003; mocked HIGH risk → returns human_handoff dict."""
     with patch("app.agents.risk_agent.RiskAgent.run") as mock_risk, \
-         patch("app.agents.customer_support_agent.AgentExecutor.invoke") as mock_exec:
-        mock_exec.return_value = {"output": "Your account is suspended."}
+         patch("app.agents.customer_support_agent.get_llm") as mock_get_llm:
+        mock_llm = MagicMock()
+        mock_llm.invoke.return_value = MagicMock(content="Your account is suspended.")
+        mock_get_llm.return_value = mock_llm
         mock_risk.return_value = _make_assessment("HIGH")
 
         from app.agents.customer_support_agent import CustomerSupportAgent
@@ -97,8 +99,10 @@ def test_high_risk_triggers_human_redirect():
 def test_medium_risk_passthrough():
     """CustomerSupportAgent with user_004; mocked MEDIUM risk → returns string response."""
     with patch("app.agents.risk_agent.RiskAgent.run") as mock_risk, \
-         patch("app.agents.customer_support_agent.AgentExecutor.invoke") as mock_exec:
-        mock_exec.return_value = {"output": "You have 2 chargebacks on your account."}
+         patch("app.agents.customer_support_agent.get_llm") as mock_get_llm:
+        mock_llm = MagicMock()
+        mock_llm.invoke.return_value = MagicMock(content="You have 2 chargebacks on your account.")
+        mock_get_llm.return_value = mock_llm
         mock_risk.return_value = _make_assessment("MEDIUM")
 
         from app.agents.customer_support_agent import CustomerSupportAgent

@@ -40,7 +40,7 @@ class TestRiskAgent:
 
         with patch("app.agents.router.RouterAgent.classify") as mock_classify, \
              patch("app.guardrails.guardrails._llm_check") as mock_guard, \
-             patch("app.agents.customer_support_agent.AgentExecutor.invoke") as mock_invoke, \
+             patch("app.agents.customer_support_agent.get_llm") as mock_get_llm, \
              patch("app.agents.risk_agent.RiskAgent.run") as mock_risk:
 
             from app.schemas.chat import AgentType
@@ -48,7 +48,9 @@ class TestRiskAgent:
 
             mock_classify.return_value = AgentType.CUSTOMER_SUPPORT
             mock_guard.return_value = GuardrailResult(blocked=False)
-            mock_invoke.return_value = {"output": "Your account balance is 1500."}
+            mock_llm = MagicMock()
+            mock_llm.invoke.return_value = MagicMock(content="Your account balance is 1500.")
+            mock_get_llm.return_value = mock_llm
             mock_risk.return_value = low_risk
 
             resp = await client.post(
@@ -77,7 +79,7 @@ class TestRiskAgent:
 
         with patch("app.agents.router.RouterAgent.classify") as mock_classify, \
              patch("app.guardrails.guardrails._llm_check") as mock_guard, \
-             patch("app.agents.customer_support_agent.AgentExecutor.invoke") as mock_invoke, \
+             patch("app.agents.customer_support_agent.get_llm") as mock_get_llm, \
              patch("app.agents.risk_agent.RiskAgent.run") as mock_risk:
 
             from app.schemas.chat import AgentType
@@ -85,7 +87,9 @@ class TestRiskAgent:
 
             mock_classify.return_value = AgentType.CUSTOMER_SUPPORT
             mock_guard.return_value = GuardrailResult(blocked=False)
-            mock_invoke.return_value = {"output": "I found your account details."}
+            mock_llm = MagicMock()
+            mock_llm.invoke.return_value = MagicMock(content="I found your account details.")
+            mock_get_llm.return_value = mock_llm
             mock_risk.return_value = high_risk
 
             resp = await client.post(

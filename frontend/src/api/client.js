@@ -43,3 +43,15 @@ export async function getInsights() {
   if (!res) return null
   return res.json()
 }
+
+export async function getAnalysis() {
+  const res = await request('/ops/analysis')
+  if (!res) return null
+  return res.json()
+}
+
+export async function getBriefing() {
+  const res = await request('/ops/briefing')
+  if (!res) return null
+  return res.json()
+}

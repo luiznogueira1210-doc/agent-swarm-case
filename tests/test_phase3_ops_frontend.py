@@ -89,42 +89,24 @@ def test_ops_insights_empty_table(client: TestClient) -> None:
 
 
 def test_index_html_contains_ops_hooks(client: TestClient) -> None:
+    """Verify the React SPA is served and the bundle references /ops/insights."""
     r = client.get("/")
     assert r.status_code == 200
     assert "text/html" in r.headers["content-type"]
     html = r.text
 
-    for fragment in [
-        'id="ops-panel"',
-        'id="ops-skeleton"',
-        'id="ops-empty"',
-        'id="ops-error"',
-        'id="ops-loaded"',
-        'id="ops-metrics"',
-        'id="ops-by-agent-rows"',
-        'id="ops-by-type-rows"',
-        'id="ops-recent-tbody"',
-        'id="ops-refresh-btn"',
-        'id="ops-error-desc"',
-        'id="ops-stale-banner"',
-    ]:
-        assert fragment in html, f"missing HTML hook: {fragment}"
+    # React SPA: root mount point and JS bundle link must be present
+    assert 'id="root"' in html, "React root mount point missing from index.html"
+    assert "/assets/" in html, "JS bundle reference missing from index.html"
 
-    for sym in [
-        "function loadOpsInsights",
-        "function renderOps(",
-        "function renderOpsError(",
-        "function maybeLoadOps(",
-        "function setOpsState(",
-        "function formatOpsTimestamp(",
-        "OPS_FRESH_MS",
-        "'/ops/insights'",
-        "by_interaction_type",
-        "recent_interactions",
-    ]:
-        assert sym in html, f"missing JS symbol: {sym}"
+    # The compiled JS bundle must reference the ops insights API endpoint
+    bundle_path = Path(__file__).parent.parent / "app" / "static" / "assets"
+    js_files = list(bundle_path.glob("*.js"))
+    assert js_files, "No compiled JS bundle found in app/static/assets/"
+    bundle_text = "".join(f.read_text(errors="replace") for f in js_files)
 
-    assert 'onclick="loadOpsInsights()"' in html
-    assert "<!-- Phase 3 will populate this -->" not in html
-    assert 'id="chat-panel"' in html
-    assert 'id="chat-input"' in html
+    assert "ops/insights" in bundle_text, "Bundle does not call /ops/insights API"
+
+    # Verify React source files exist for ops dashboard
+    ops_component = Path(__file__).parent.parent / "frontend" / "src" / "components" / "OpsDashboard.jsx"
+    assert ops_component.exists(), "OpsDashboard.jsx React component missing"

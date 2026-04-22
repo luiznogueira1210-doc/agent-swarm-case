@@ -60,16 +60,24 @@ async def test_routes_to_knowledge_agent(client):
 @pytest.mark.asyncio
 async def test_routes_to_customer_support_agent(client):
     """Account question routes to CustomerSupportAgent and returns account data."""
+    from app.agents.risk_agent import RiskAssessment
+    low_risk = RiskAssessment(
+        risk_level="LOW", signals=[], reasoning="", recommended_action="", human_briefing=""
+    )
     with patch("app.agents.router.RouterAgent.classify") as mock_classify, \
-         patch("app.guardrails.guardrails._llm_check") as mock_guard:
+         patch("app.guardrails.guardrails._llm_check") as mock_guard, \
+         patch("app.agents.customer_support_agent.get_llm") as mock_get_llm, \
+         patch("app.agents.risk_agent.RiskAgent.run") as mock_risk:
         from app.schemas.chat import AgentType
         from app.guardrails.guardrails import GuardrailResult
         mock_classify.return_value = AgentType.CUSTOMER_SUPPORT
         mock_guard.return_value = GuardrailResult(blocked=False)
+        mock_llm = MagicMock()
+        mock_llm.invoke.return_value = MagicMock(content="Your account user_001 is active with plan pro and balance 1500.0.")
+        mock_get_llm.return_value = mock_llm
+        mock_risk.return_value = low_risk
 
-        with patch("app.agents.customer_support_agent.AgentExecutor.invoke") as mock_exec:
-            mock_exec.return_value = {"output": "Your account user_001 is active with plan pro and balance 1500.0."}
-            resp = await client.post("/chat", json={"message": "What is my account status?", "user_id": "user_001"})
+        resp = await client.post("/chat", json={"message": "What is my account status?", "user_id": "user_001"})
 
     assert resp.status_code == 200
     body = resp.json()

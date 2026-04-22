@@ -22,7 +22,7 @@ from unittest.mock import MagicMock, patch, PropertyMock
 def test_ingest_constants():
     from scripts.ingest import COLLECTION_NAME, URLS, CHUNK_SIZE, CHUNK_OVERLAP
     assert COLLECTION_NAME == "infinitepay_docs"
-    assert len(URLS) == 8
+    assert len(URLS) == 18
     assert "https://www.infinitepay.io/emprestimo" in URLS
     assert CHUNK_SIZE == 1000
     assert CHUNK_OVERLAP == 200
@@ -33,7 +33,7 @@ def test_ingest_constants():
 def test_retriever_config():
     from app.rag.retriever import COLLECTION_NAME, EMBEDDING_MODEL
     assert COLLECTION_NAME == "infinitepay_docs"
-    assert EMBEDDING_MODEL == "models/text-embedding-004"
+    assert EMBEDDING_MODEL == "models/gemini-embedding-001"
 
 
 # ── Test 3: RAG chain invokes retriever and LLM ───────────────────────────────
@@ -75,10 +75,10 @@ def test_knowledge_agent_run_uses_rag():
         return_value={"output": "InfinitePay maquininha starts at R$89."}
     )
 
-    agent = KnowledgeAgent()
-    agent._executor = mock_executor
+    with patch("app.agents.knowledge_agent._get_executor", return_value=mock_executor):
+        agent = KnowledgeAgent()
+        result = agent.run("What is the price of maquininha?")
 
-    result = agent.run("What is the price of maquininha?")
     assert isinstance(result, str)
     assert result == "InfinitePay maquininha starts at R$89."
     mock_executor.invoke.assert_called_once_with(
@@ -95,10 +95,10 @@ def test_knowledge_agent_run_handles_exception():
     mock_executor = MagicMock()
     mock_executor.invoke = MagicMock(side_effect=RuntimeError("LLM unavailable"))
 
-    agent = KnowledgeAgent()
-    agent._executor = mock_executor
+    with patch("app.agents.knowledge_agent._get_executor", return_value=mock_executor):
+        agent = KnowledgeAgent()
+        result = agent.run("any question")
 
-    result = agent.run("any question")
     assert isinstance(result, str)
     assert len(result) > 0  # non-empty error message
 

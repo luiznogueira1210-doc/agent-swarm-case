@@ -28,8 +28,9 @@ def run_startup_ingest() -> None:
         from langchain_google_genai import GoogleGenerativeAIEmbeddings
 
         api_key = os.getenv("GEMINI_API_KEY")
+        from app.rag.retriever import EMBEDDING_MODEL
         embeddings = GoogleGenerativeAIEmbeddings(
-            model="models/text-embedding-004",
+            model=EMBEDDING_MODEL,
             google_api_key=api_key,
         )
         vectorstore = Chroma(

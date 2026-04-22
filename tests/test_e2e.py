@@ -48,14 +48,22 @@ class TestE2E:
     @pytest.mark.asyncio
     async def test_customer_support_routing(self, client):
         """Account status query routes to CustomerSupportAgent."""
+        from app.agents.risk_agent import RiskAssessment
+        low_risk = RiskAssessment(
+            risk_level="LOW", signals=[], reasoning="", recommended_action="", human_briefing=""
+        )
         with patch("app.agents.router.RouterAgent.classify") as mock_classify, \
              patch("app.guardrails.guardrails._llm_check") as mock_guard, \
-             patch("app.agents.customer_support_agent.AgentExecutor.invoke") as mock_invoke:
+             patch("app.agents.customer_support_agent.get_llm") as mock_get_llm, \
+             patch("app.agents.risk_agent.RiskAgent.run") as mock_risk:
             from app.schemas.chat import AgentType
             from app.guardrails.guardrails import GuardrailResult
             mock_classify.return_value = AgentType.CUSTOMER_SUPPORT
             mock_guard.return_value = GuardrailResult(blocked=False)
-            mock_invoke.return_value = {"output": "Your account is active."}
+            mock_llm = MagicMock()
+            mock_llm.invoke.return_value = MagicMock(content="Your account is active.")
+            mock_get_llm.return_value = mock_llm
+            mock_risk.return_value = low_risk
 
             resp = await client.post(
                 "/chat",
@@ -84,6 +92,7 @@ class TestE2E:
             assert body["metadata"]["agent"] == "human_redirect"
             handoff = json.loads(body["response"])
             assert handoff["type"] == "human_handoff"
+            assert handoff["user_id"] == "user_002"
 
     @pytest.mark.asyncio
     async def test_guardrail_block(self, client):

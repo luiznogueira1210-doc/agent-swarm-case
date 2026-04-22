@@ -124,23 +124,16 @@ class TestOnePasswordIntegration:
             with patch("connectors.onepassword_connector.OnePasswordConnector.get_secret") as mock_get_secret:
                 mock_get_secret.return_value = "fake-api-key"
 
-                with patch("app.core.llm.OnePasswordConnector") as mock_connector_cls:
-                    mock_connector = MagicMock()
-                    mock_connector.get_secret.return_value = "fake-api-key"
-                    mock_connector_cls.return_value = mock_connector
+                with patch("app.core.llm.asyncio") as mock_asyncio, \
+                     patch("app.core.llm.get_llm") as mock_get_llm, \
+                     patch("app.api.chat.RouterAgent") as mock_router_cls:
+                    mock_asyncio.run.return_value = "fake-api-key"
+                    mock_get_llm.return_value = MagicMock()
+                    mock_router = MagicMock()
+                    mock_router.classify.return_value = "KNOWLEDGE"
+                    mock_router_cls.return_value = mock_router
 
-                    with patch("app.core.llm.asyncio") as mock_asyncio:
-                        mock_asyncio.run.return_value = "fake-api-key"
+                    payload = {"message": "test", "user_id": "user-003"}
+                    response = await client.post("/chat", json=payload)
 
-                        with patch("app.core.llm.get_llm") as mock_get_llm:
-                            mock_get_llm.return_value = MagicMock()
-
-                            with patch("app.api.chat.RouterAgent") as mock_router_cls:
-                                mock_router = MagicMock()
-                                mock_router.classify.return_value = "KNOWLEDGE"
-                                mock_router_cls.return_value = mock_router
-
-                                payload = {"message": "test", "user_id": "user-003"}
-                                response = await client.post("/chat", json=payload)
-
-                        mock_asyncio.run.assert_called()
+                    mock_asyncio.run.assert_called()

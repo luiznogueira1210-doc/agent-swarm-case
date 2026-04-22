@@ -15,5 +15,10 @@ services:
       - OP_ITEM=${OP_ITEM:-}
       - OP_FIELD=${OP_FIELD:-}
       - TAVILY_API_KEY=${TAVILY_API_KEY:-}
+      - DISABLE_AUTH=${DISABLE_AUTH:-false}
+      - GOOGLE_CLIENT_ID=${GOOGLE_CLIENT_ID:-}
+      - GOOGLE_CLIENT_SECRET=${GOOGLE_CLIENT_SECRET:-}
+      - ALLOWED_EMAILS=${ALLOWED_EMAILS:-}
+      - SESSION_SECRET_KEY=${SESSION_SECRET_KEY:-dev-secret-change-in-production}
     volumes:
       - ./chroma_db:/app/chroma_db

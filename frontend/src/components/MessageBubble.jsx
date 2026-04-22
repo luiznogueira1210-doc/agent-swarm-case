@@ -1,3 +1,4 @@
+import ReactMarkdown from 'react-markdown'
 import { AgentBadge } from './AgentBadge'
 
 export function MessageBubble({ message }) {
@@ -19,14 +20,18 @@ export function MessageBubble({ message }) {
         maxWidth: '70%',
         padding: '10px 14px',
         borderRadius: isUser ? '16px 16px 4px 16px' : '16px 16px 16px 4px',
-        background: isUser ? 'var(--color-primary)' : 'var(--color-surface-raised)',
-        color: isUser ? '#000' : 'var(--color-text)',
+        background: isUser ? 'var(--color-accent)' : 'var(--color-surface)',
+        color: isUser ? 'var(--color-accent-dark)' : 'var(--color-text)',
+        border: isUser ? 'none' : '1px solid var(--color-border)',
         fontSize: 14,
         lineHeight: 1.6,
-        whiteSpace: 'pre-wrap',
+        whiteSpace: isUser ? 'pre-wrap' : undefined,
         wordBreak: 'break-word',
       }}>
-        {message.content}
+        {isUser
+          ? message.content
+          : <ReactMarkdown>{message.content.replace(/\\n/g, '\n')}</ReactMarkdown>
+        }
       </div>
     </div>
   )

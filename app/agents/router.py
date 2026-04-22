@@ -28,6 +28,14 @@ _RULES: list[tuple[re.Pattern, AgentType]] = [
     ),
     (
         re.compile(
+            r"\b(roubado|roubaram|bloquear\s+conta|trocar\s+senha|recuperar\s+acesso|"
+            r"celular\s+roubado|perdi\s+o\s+celular|como\s+bloquear|como\s+trocar)\b",
+            re.IGNORECASE,
+        ),
+        AgentType.KNOWLEDGE,
+    ),
+    (
+        re.compile(
             r"\b(minha conta|meu saldo|saldo|extrato|minha fatura|meu plano|"
             r"minhas transa[çc][oõ]es?|transfer[eê]ncia|cobran[çc]a|"
             r"my account|my balance|my transactions?|transaction history)\b",

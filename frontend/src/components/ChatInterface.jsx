@@ -84,7 +84,7 @@ export function ChatInterface() {
               padding: '9px 10px',
               borderRadius: 'var(--radius)',
               border: '1px solid var(--color-primary)',
-              background: '#2A2A2A',
+              background: 'var(--color-surface)',
               color: 'var(--color-text)',
               fontFamily: 'monospace',
               fontSize: 12,

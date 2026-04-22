@@ -1,11 +1,14 @@
 :root {
   --color-primary: #00C566;
-  --color-bg: #111111;
-  --color-surface: #1E1E1E;
-  --color-surface-raised: #2A2A2A;
-  --color-border: #3A3A3A;
-  --color-text: #FFFFFF;
-  --color-text-muted: #AAAAAA;
+  --color-bg: #F5F5F5;
+  --color-surface: #FFFFFF;
+  --color-surface-elevated: #FFFFFF;
+  --color-surface-raised: #FFFFFF;
+  --color-border: #E5E5E5;
+  --color-text: #111111;
+  --color-text-muted: #666666;
+  --color-accent: #CAFF45;
+  --color-accent-dark: #111111;
 
   --color-risk-high: #EF4444;
   --color-risk-medium: #F59E0B;

@@ -1,4 +1,3 @@
-import json
 import logging
 import os
 import re
@@ -45,6 +44,14 @@ async def run_ops_intelligence(
         logger.warning("run_ops_intelligence failed (non-fatal): %s", exc)
 
 
+_HUMAN_HANDOFF_READABLE = (
+    "Estou conectando você com um especialista agora. / "
+    "I'm connecting you with a human support specialist now. "
+    "Um membro da nossa equipe estará com você em breve. "
+    "Sua solicitação foi registrada."
+)
+
+
 def _dispatch(agent_type: AgentType, message: str, user_id: str) -> tuple:
     """
     Returns (response_text, agent_label, assessment_or_none).
@@ -57,13 +64,18 @@ def _dispatch(agent_type: AgentType, message: str, user_id: str) -> tuple:
     if agent_type == AgentType.CUSTOMER_SUPPORT:
         from app.agents.customer_support_agent import CustomerSupportAgent
         result, assessment = CustomerSupportAgent().run(message, user_id)
-        if isinstance(result, dict):
-            return json.dumps(result), "human_redirect", assessment
+        if isinstance(result, dict) and result.get("type") == "human_handoff":
+            logger.info("CustomerSupportAgent escalated to human: %s", result)
+            return _HUMAN_HANDOFF_READABLE, "human_redirect", assessment
         return result, "customer_support", assessment
 
-    if agent_type == AgentType.ESCALATION:
+    if agent_type == AgentType.ESCALATION or (
+        isinstance(agent_type, str) and agent_type == "human_redirect"
+    ):
         from app.agents.human_redirect_agent import HumanRedirectAgent
-        return HumanRedirectAgent().run(message, user_id), "human_redirect", None
+        result = HumanRedirectAgent().run(message, user_id)
+        logger.info("HumanRedirectAgent payload: %s", result)
+        return _HUMAN_HANDOFF_READABLE, "human_redirect", None
 
     # CUSTOM / fallback — deterministic scope refusal, no LLM call
     return CUSTOM_SCOPE_REFUSAL, "custom", None

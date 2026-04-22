@@ -20,9 +20,9 @@ export function AgentBadge({ agent }) {
       borderRadius: 4,
       fontSize: 11,
       fontWeight: 500,
-      background: info.color + '22',
+      background: info.color + '18',
       color: info.color,
-      border: `1px solid ${info.color}44`,
+      border: `1px solid ${info.color}55`,
     }}>
       {info.label}
     </span>
