@@ -16,3 +16,6 @@ tavily-python
 langchain-classic
 httpx
 aiofiles
+authlib
+itsdangerous
+langchain-groq

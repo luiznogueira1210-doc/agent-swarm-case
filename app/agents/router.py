@@ -1,3 +1,5 @@
+import re
+
 from langchain_core.messages import HumanMessage, SystemMessage
 
 from app.core.llm import get_llm
@@ -13,9 +15,69 @@ _RAW_TO_AGENT_TYPE = {
     "ESCALATION": AgentType.ESCALATION,
 }
 
+# Rule-based fast-path: (compiled pattern, AgentType)
+# Checked in order; first match wins. Falls back to LLM when none fire.
+_RULES: list[tuple[re.Pattern, AgentType]] = [
+    (
+        re.compile(
+            r"\b(falar com humano|falar com atendente|speak to human|talk to human|"
+            r"want a human|need a human|want to speak|want to talk|atendente humano)\b",
+            re.IGNORECASE,
+        ),
+        AgentType.ESCALATION,
+    ),
+    (
+        re.compile(
+            r"\b(minha conta|meu saldo|saldo|extrato|minha fatura|meu plano|"
+            r"minhas transa[çc][oõ]es?|transfer[eê]ncia|cobran[çc]a|"
+            r"my account|my balance|my transactions?|transaction history)\b",
+            re.IGNORECASE,
+        ),
+        AgentType.CUSTOMER_SUPPORT,
+    ),
+    (
+        re.compile(
+            r"\b(taxa|tarifa|maquininha|produto|como funciona|o que [eé]|"
+            r"fee|fees|rate|rates|how does|what is|what are|"
+            r"infinitepay|infinitepay)\b",
+            re.IGNORECASE,
+        ),
+        AgentType.KNOWLEDGE,
+    ),
+    (
+        re.compile(
+            r"\b(jogo|partida|futebol|placar|gol|campeonato|time|clube|"
+            r"palmeiras|flamengo|corinthians|nba|nfl|soccer|football|match|"
+            r"score|league)\b",
+            re.IGNORECASE,
+        ),
+        AgentType.CUSTOM,
+    ),
+    (
+        re.compile(
+            r"\b(not[ií]cias|news|manchete|jornal)\b",
+            re.IGNORECASE,
+        ),
+        AgentType.CUSTOM,
+    ),
+    (
+        re.compile(
+            r"\b(filme|s[eé]rie|m[uú]sica|celebridade)\b",
+            re.IGNORECASE,
+        ),
+        AgentType.CUSTOM,
+    ),
+]
+
 
 class RouterAgent:
     def classify(self, message: str) -> AgentType:
+        # Fast path: rule-based classification (no LLM call)
+        for pattern, agent_type in _RULES:
+            if pattern.search(message):
+                return agent_type
+
+        # Fallback: LLM classification for ambiguous messages
         try:
             llm = get_llm(temperature=0.0)
             messages = [SystemMessage(content=ROUTER_SYSTEM_PROMPT), HumanMessage(content=message)]

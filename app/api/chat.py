@@ -1,10 +1,12 @@
 import json
 import logging
 import os
+import re
 
-from fastapi import APIRouter, BackgroundTasks, HTTPException
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException
 
 from app.agents.router import RouterAgent
+from app.core.auth_middleware import require_auth
 from app.schemas.chat import AgentType, ChatRequest, ChatResponse
 import app.core.llm as llm_module
 from app.core.prompts import CUSTOM_SCOPE_REFUSAL
@@ -61,15 +63,14 @@ def _dispatch(agent_type: AgentType, message: str, user_id: str) -> tuple:
 
     if agent_type == AgentType.ESCALATION:
         from app.agents.human_redirect_agent import HumanRedirectAgent
-        result = HumanRedirectAgent().run(message, user_id)
-        return json.dumps(result), "human_redirect", None
+        return HumanRedirectAgent().run(message, user_id), "human_redirect", None
 
     # CUSTOM / fallback — deterministic scope refusal, no LLM call
     return CUSTOM_SCOPE_REFUSAL, "custom", None
 
 
 @chat_router.post("/chat", response_model=ChatResponse)
-async def chat(request: ChatRequest, background_tasks: BackgroundTasks):
+async def chat(request: ChatRequest, background_tasks: BackgroundTasks, _: str = Depends(require_auth)):
     try:
         if os.getenv("USE_1PASSWORD", "false").lower() == "true":
             llm_module._fetch_1password_key()
@@ -86,16 +87,22 @@ async def chat(request: ChatRequest, background_tasks: BackgroundTasks):
         effective_message = guardrail_result.reframed or request.message
         # ──────────────────────────────────────────────────────────────────
 
+        safe_user_id = re.sub(
+            r"['\";\\]|--|\b(DROP|SELECT|INSERT|DELETE|UPDATE|UNION)\b",
+            "", request.user_id, flags=re.IGNORECASE,
+        ).strip() or "unknown"
+
         agent_type = RouterAgent().classify(effective_message)
-        response_text, agent_label, assessment = _dispatch(agent_type, effective_message, request.user_id)
-        background_tasks.add_task(
-            run_ops_intelligence,
-            request.user_id,
-            agent_label,
-            effective_message,
-            response_text,
-            assessment.risk_level if assessment else None,
-        )
+        response_text, agent_label, assessment = _dispatch(agent_type, effective_message, safe_user_id)
+        if agent_label != "custom":
+            background_tasks.add_task(
+                run_ops_intelligence,
+                safe_user_id,
+                agent_label,
+                effective_message,
+                response_text,
+                assessment.risk_level if assessment else None,
+            )
         if assessment is not None:
             metadata = {
                 "agent": agent_label,
@@ -116,6 +123,14 @@ async def chat(request: ChatRequest, background_tasks: BackgroundTasks):
             status_code=503,
             detail={"error": "Service temporarily unavailable", "message": str(e)},
         )
+
+
+@chat_router.get("/users")
+async def list_users(_: str = Depends(require_auth)):
+    from app.db.mock_db import get_connection
+    conn = get_connection()
+    rows = conn.execute("SELECT user_id, name FROM accounts ORDER BY user_id").fetchall()
+    return [{"user_id": r["user_id"], "name": r["name"]} for r in rows]
 
 
 @chat_router.get("/health")

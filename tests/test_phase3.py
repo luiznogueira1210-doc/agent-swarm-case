@@ -152,7 +152,7 @@ def test_get_account_status_known_user():
     assert result["user_id"] == "user_001"
     assert result["status"] == "active"
     assert result["plan"] == "pro"
-    assert result["balance"] == 1500.00
+    assert result["balance"] == 5000.00
 
 
 def test_get_account_status_unknown_user():

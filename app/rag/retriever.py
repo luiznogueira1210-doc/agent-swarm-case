@@ -16,7 +16,7 @@ from langchain_core.vectorstores import VectorStoreRetriever
 
 PERSIST_DIR = str(Path(__file__).parent.parent.parent / "chroma_db")
 COLLECTION_NAME = "infinitepay_docs"
-EMBEDDING_MODEL = "models/text-embedding-004"
+EMBEDDING_MODEL = "models/gemini-embedding-001"
 
 
 def _get_embeddings() -> GoogleGenerativeAIEmbeddings:

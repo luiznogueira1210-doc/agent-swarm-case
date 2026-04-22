@@ -1,17 +1,19 @@
 """
 scripts/ingest.py — Standalone ingestion script.
-Scrapes InfinitePay URLs, chunks content, embeds with text-embedding-004,
+Scrapes InfinitePay URLs, chunks content, embeds with gemini-embedding-001,
 and persists to chroma_db/ (collection: infinitepay_docs).
 
 Usage:
-    python scripts/ingest.py
+    python scripts/ingest.py           # skip if already ingested
+    python scripts/ingest.py --force   # wipe and re-ingest
 """
 from __future__ import annotations
-from dotenv import load_dotenv
-load_dotenv()
+
 import os
 import sys
 import logging
+import re
+import time
 from pathlib import Path
 
 import requests
@@ -35,10 +37,20 @@ URLS = [
     "https://www.infinitepay.io/gestao-de-cobranca",
     "https://www.infinitepay.io/tap-to-pay",
     "https://www.infinitepay.io/emprestimo",
+    "https://www.infinitepay.io/maquininha-celular",
+    "https://www.infinitepay.io/receba-na-hora",
+    "https://www.infinitepay.io/gestao-de-cobranca-2",
+    "https://www.infinitepay.io/loja-online",
+    "https://www.infinitepay.io/boleto",
+    "https://www.infinitepay.io/pix",
+    "https://www.infinitepay.io/pix-parcelado",
+    "https://www.infinitepay.io/cartao",
+    "https://www.infinitepay.io/rendimento",
+    "https://www.infinitepay.io/conta-pj",
 ]
 
 PERSIST_DIR = str(Path(__file__).parent.parent / "chroma_db")
-collection_name = "infinitepay_docs"
+COLLECTION_NAME = "infinitepay_docs"
 
 CHUNK_SIZE = 1000
 CHUNK_OVERLAP = 200
@@ -51,17 +63,30 @@ HEADERS = {
 
 # ── Helpers ───────────────────────────────────────────────────────────────────
 
+def clean_text(text: str) -> str:
+    lines = [l for l in text.split("\n") if l.strip()]  
+    result = []
+    i = 0
+    while i < len(lines):
+        window = "\n".join(result[-20:])
+        if lines[i].strip() and lines[i].strip() in window:
+            i += 1
+            continue
+        result.append(lines[i])
+        i += 1
+    return "\n".join(result)
+
+
 def scrape_url(url: str) -> str:
-    """Fetch URL and return visible text content."""
+    """Fetch URL and return cleaned visible text content."""
     try:
         resp = requests.get(url, headers=HEADERS, timeout=15)
         resp.raise_for_status()
         soup = BeautifulSoup(resp.text, "html.parser")
-        # Remove script/style noise
         for tag in soup(["script", "style", "noscript", "header", "footer", "nav"]):
             tag.decompose()
-        text = soup.get_text(separator="\n", strip=True)
-        return text
+        raw = soup.get_text(separator="\n", strip=True)
+        return clean_text(raw)  # deduplicate carousel noise before returning
     except Exception as exc:
         logger.warning("Failed to scrape %s: %s", url, exc)
         return ""
@@ -70,8 +95,9 @@ def scrape_url(url: str) -> str:
 def get_embeddings() -> GoogleGenerativeAIEmbeddings:
     api_key = os.getenv("GEMINI_API_KEY")
     return GoogleGenerativeAIEmbeddings(
-        model="models/gemini-embedding-001",
+        model="models/embedding-001",
         google_api_key=api_key,
+        client_options={"api_endpoint": "generativelanguage.googleapis.com"},
     )
 
 
@@ -83,18 +109,26 @@ def run_ingest(force: bool = False) -> int:
     """
     embeddings = get_embeddings()
     vectorstore = Chroma(
-        collection_name=collection_name,
+        collection_name=COLLECTION_NAME,
         embedding_function=embeddings,
         persist_directory=PERSIST_DIR,
     )
+    
+    if force:
+        vectorstore.delete_collection()
+        vectorstore = Chroma(
+            collection_name=COLLECTION_NAME,
+            embedding_function=embeddings,
+            persist_directory=PERSIST_DIR,
+        )
 
     if not force:
         existing = vectorstore.get()
         if existing and len(existing.get("ids", [])) > 0:
             logger.info(
                 "Collection '%s' already has %d documents. Skipping ingest. "
-                "Use force=True to re-ingest.",
-                collection_name,
+                "Use --force to re-ingest.",
+                COLLECTION_NAME,
                 len(existing["ids"]),
             )
             return 0
@@ -107,11 +141,11 @@ def run_ingest(force: bool = False) -> int:
     all_docs = []
     for url in URLS:
         logger.info("Scraping %s", url)
-        raw_text = scrape_url(url)
-        if not raw_text:
+        text = scrape_url(url)
+        if not text:
             continue
         chunks = splitter.create_documents(
-            [raw_text],
+            [text],
             metadatas=[{"source": url}],
         )
         all_docs.extend(chunks)
@@ -122,8 +156,24 @@ def run_ingest(force: bool = False) -> int:
         return 0
 
     logger.info("Embedding and persisting %d chunks...", len(all_docs))
-    vectorstore.add_documents(all_docs)
-    logger.info("Ingest complete. %d documents in '%s'.", len(all_docs), collection_name)
+    batch_size = 50
+    for i in range(0, len(all_docs), batch_size):
+        batch = all_docs[i:i + batch_size]
+        delay = 65
+        for attempt in range(5):
+            try:
+                vectorstore.add_documents(batch)
+                break
+            except Exception as exc:
+                if attempt == 4:
+                    raise
+                logger.warning("Embedding batch failed (attempt %d/5), retrying in %ds: %s", attempt + 1, delay, exc)
+                time.sleep(delay)
+                delay *= 2
+        logger.info("  → embedded %d/%d chunks", min(i + batch_size, len(all_docs)), len(all_docs))
+        if i + batch_size < len(all_docs):
+            time.sleep(65)
+    logger.info("Ingest complete. %d documents in '%s'.", len(all_docs), COLLECTION_NAME)
     return len(all_docs)
 
 

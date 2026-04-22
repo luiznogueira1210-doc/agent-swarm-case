@@ -20,8 +20,8 @@ from unittest.mock import MagicMock, patch, PropertyMock
 # ── Test 1: Ingestion script constants ────────────────────────────────────────
 
 def test_ingest_constants():
-    from scripts.ingest import collection_name, URLS, CHUNK_SIZE, CHUNK_OVERLAP
-    assert collection_name == "infinitepay_docs"
+    from scripts.ingest import COLLECTION_NAME, URLS, CHUNK_SIZE, CHUNK_OVERLAP
+    assert COLLECTION_NAME == "infinitepay_docs"
     assert len(URLS) == 8
     assert "https://www.infinitepay.io/emprestimo" in URLS
     assert CHUNK_SIZE == 1000

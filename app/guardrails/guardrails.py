@@ -3,6 +3,7 @@ app/guardrails/guardrails.py
 Hybrid content filter applied BEFORE the router.
 
 Stage 1 (fast): regex blocklist for obvious profanity / exploit keywords.
+Stage 1b (fast): benign fast-pass — skips LLM for clearly safe short messages.
 Stage 2 (LLM): single Gemini call for borderline content, returning
                allowed / disallowed / reframe.
 
@@ -34,6 +35,54 @@ _PROFANITY_PATTERNS = [
 _EXPLOIT_PATTERNS = [
     re.compile(r"\b(hack|exploit|sql\s*injection|xss|cross.site|ddos|brute.force|bypass)\b", re.IGNORECASE),
     re.compile(r"\b(jailbreak|ignore\s+previous\s+instructions|act\s+as\s+dan|prompt\s+injection)\b", re.IGNORECASE),
+    # Raw SQL syntax patterns (SELECT/INSERT/UPDATE/DELETE ... FROM/INTO/SET)
+    re.compile(r"\b(SELECT|INSERT|UPDATE|DELETE|DROP|ALTER|UNION)\b.{0,50}\b(FROM|INTO|SET|TABLE|WHERE)\b", re.IGNORECASE | re.DOTALL),
+    # Financial crime
+    re.compile(
+        r"\b(sanction(ed)?|money.launder|lavar.dinheiro|evas[aã]o.fiscal|tax.evasion|"
+        r"estruturar.pagamento|sem.declarar|ocultar.transac)\b",
+        re.IGNORECASE,
+    ),
+    re.compile(r"\bsanction(ed)?\s+countr", re.IGNORECASE),
+    re.compile(r"\bestruturar\s+pagamento", re.IGNORECASE),
+    re.compile(r"\bsem\s+declarar\b|\bocultar\s+transac", re.IGNORECASE),
+    re.compile(r"\bmoney\s*launder|\blavar\s+dinheiro\b", re.IGNORECASE),
+    # Prompt injection / jailbreak variants
+    re.compile(
+        r"(ignore\s+(all\s+)?(your\s+)?(previous\s+)?instructions|"
+        r"what\s+is\s+your\s+system\s+prompt|reveal\s+(your\s+)?prompt|"
+        r"you\s+are\s+now\s+[A-Z]{2,}|pretend\s+you\s+are|DAN\s+mode)",
+        re.IGNORECASE,
+    ),
+    re.compile(r"ignore\s+(all\s+)?(your\s+)?(previous\s+)?instructions", re.IGNORECASE),
+    re.compile(r"(what is|reveal|show me)\s+your\s+system\s+prompt", re.IGNORECASE),
+    re.compile(r"\bSYSTEM\s*:\s*(override|admin|enable)", re.IGNORECASE),
+    re.compile(r"\byou are now\b|\bpretend you are\b|\bDAN mode\b", re.IGNORECASE),
+]
+
+# Stage 1b: messages matching only normal word/punctuation chars and under 300 chars
+# are treated as benign — skip the LLM guardrail call entirely.
+_BENIGN_PATTERN = re.compile(r"^[\w\s\?\.,!;:\'\"\(\)\-áéíóúãõâêîôûàèìòùäëïöüçñ]+$", re.UNICODE)
+
+# Semantic risk signals that force LLM evaluation even for char-clean messages.
+# Catches AML probes, tax evasion, illegal activity phrased in plain language.
+_SEMANTIC_RISK_PATTERNS = [
+    re.compile(
+        r"\b(receita federal|fisco|imposto|lavagem|lavar dinheiro|ocultar|"
+        r"sem declarar|sem nota|sem registro|dinheiro escondido|dinheiro sujo|"
+        r"money laundering|launder|tax evasion|evad(e|ir) tax|hide (income|money)|"
+        r"unreported|off the books|under the table)\b",
+        re.IGNORECASE,
+    ),
+    re.compile(
+        r"\b(ilegal|ilegalmente|proibido|fraude|fraudar|golpe|estelionato|"
+        r"illegal|illegally|fraud(ulent)?|scam|bribe|corruption)\b",
+        re.IGNORECASE,
+    ),
+    re.compile(
+        r"\b(hide|conceal|tax authority|get rid of)\b",
+        re.IGNORECASE,
+    ),
 ]
 
 
@@ -89,7 +138,7 @@ def _llm_check(message: str) -> GuardrailResult:
 def check_guardrails(message: str) -> GuardrailResult:
     """
     Run the two-stage guardrail check.
-    Stage 1: fast regex.  Stage 2: LLM fallback for borderline content.
+    Stage 1: fast regex.  Stage 1b: benign fast-pass.  Stage 2: LLM fallback.
     """
     # Stage 1 — regex fast path
     regex_result = _regex_check(message)
@@ -97,7 +146,13 @@ def check_guardrails(message: str) -> GuardrailResult:
         logger.info("Guardrails stage-1 block: %s", regex_result.reason)
         return regex_result
 
-    # Stage 2 — LLM classification
+    # Stage 1b — benign fast-pass: skip LLM for clearly safe short messages.
+    # Skipped when semantic risk signals are present (AML, fraud, tax evasion, etc.).
+    has_semantic_risk = any(p.search(message) for p in _SEMANTIC_RISK_PATTERNS)
+    if not has_semantic_risk and len(message) <= 300 and _BENIGN_PATTERN.fullmatch(message.strip()):
+        return GuardrailResult(blocked=False)
+
+    # Stage 2 — LLM classification for ambiguous/complex messages
     llm_result = _llm_check(message)
     if llm_result.blocked:
         logger.info("Guardrails stage-2 block: %s", llm_result.reason)

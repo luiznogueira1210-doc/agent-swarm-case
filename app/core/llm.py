@@ -1,12 +1,9 @@
 import asyncio
 import os
 
-from dotenv import load_dotenv
 from langchain_core.language_models.chat_models import BaseChatModel
 
 from connectors.onepassword_connector import OnePasswordConnector
-
-load_dotenv()
 
 
 def _fetch_1password_key() -> str:
@@ -22,6 +19,12 @@ def get_llm(temperature: float = 0.0) -> BaseChatModel:
         api_key = _fetch_1password_key()
         os.environ["GEMINI_API_KEY"] = api_key
 
+    groq_api_key = os.getenv("GROQ_API_KEY", "")
+    if groq_api_key:
+        from langchain_groq import ChatGroq
+        groq_model = os.getenv("GROQ_MODEL", "llama-3.3-70b-versatile")
+        return ChatGroq(api_key=groq_api_key, model=groq_model, temperature=temperature)
+
     model = os.getenv("GEMINI_MODEL", "gemini-2.0-flash")
     api_key = os.getenv("GEMINI_API_KEY", "")
     google_creds = os.getenv("GOOGLE_APPLICATION_CREDENTIALS", "")
@@ -35,6 +38,6 @@ def get_llm(temperature: float = 0.0) -> BaseChatModel:
         return ChatVertexAI(model=model, temperature=temperature)
 
     raise RuntimeError(
-        "No LLM credentials found. Set GEMINI_API_KEY for Gemini API access, "
-        "or set GOOGLE_APPLICATION_CREDENTIALS for Vertex AI access."
+        "No LLM credentials found. Set GROQ_API_KEY for Groq, GEMINI_API_KEY for Gemini API, "
+        "or GOOGLE_APPLICATION_CREDENTIALS for Vertex AI."
     )

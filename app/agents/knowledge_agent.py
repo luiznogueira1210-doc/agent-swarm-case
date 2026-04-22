@@ -16,7 +16,7 @@ import os
 
 from langchain_classic.agents import AgentExecutor, create_tool_calling_agent
 from langchain_classic.tools import Tool
-from langchain_community.tools.tavily_search import TavilySearchResults
+from langchain_tavily import TavilySearch
 from langchain_core.prompts import ChatPromptTemplate, MessagesPlaceholder
 
 from app.core.llm import get_llm
@@ -34,10 +34,13 @@ class KnowledgeAgent:
 
         def _rag_search(query: str) -> str:
             try:
-                return rag_chain.invoke(query)
+                result = rag_chain.invoke(query)
+                if not result or len(result.strip()) < 10:
+                    return "NO_RESULTS"
+                return result
             except Exception as exc:
-                logger.warning("rag_search failed: %s", exc)
-                return "RAG search unavailable. Try web_search instead."
+                logger.warning("rag_search failed query=%r error=%s", query, repr(exc))
+                return "NO_RESULTS"
 
         rag_tool = Tool(
             name="rag_search",
@@ -49,17 +52,25 @@ class KnowledgeAgent:
         )
 
         tavily_api_key = os.getenv("TAVILY_API_KEY")
-        tavily_tool = TavilySearchResults(
-            max_results=3,
-            api_key=tavily_api_key,
+        _tavily = TavilySearch(max_results=3, api_key=tavily_api_key)
+
+        def _web_search(query: str) -> str:
+            try:
+                return _tavily.invoke(query)
+            except Exception as exc:
+                logger.warning("web_search failed: %s", exc)
+                return "Web search unavailable."
+
+        web_tool = Tool(
             name="web_search",
+            func=_web_search,
             description=(
                 "Search the web for general knowledge or topics not covered by InfinitePay "
                 "documentation. Use as fallback when rag_search is insufficient."
             ),
         )
 
-        tools = [rag_tool, tavily_tool]
+        tools = [rag_tool, web_tool]
         llm = get_llm(temperature=0.0)
 
         prompt = ChatPromptTemplate.from_messages([
@@ -96,7 +107,4 @@ class KnowledgeAgent:
             return output
         except Exception as exc:
             logger.error("KnowledgeAgent.run failed: %s", exc)
-            return (
-                "I encountered an error while processing your request. "
-                "Please try again or contact support."
-            )
+            return "Não consegui processar sua solicitação no momento. Por favor, tente novamente."
