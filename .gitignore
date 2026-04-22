@@ -15,7 +15,6 @@ chroma_db/
 app/data/chroma_db/
 
 # Runtime artifacts
-ops.db
 results.js
 results.json
 
