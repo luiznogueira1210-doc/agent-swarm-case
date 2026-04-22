@@ -1,5 +1,4 @@
 import ReactMarkdown from 'react-markdown'
-import { AgentBadge } from './AgentBadge'
 
 export function MessageBubble({ message }) {
   const isUser = message.role === 'user'
@@ -11,9 +10,9 @@ export function MessageBubble({ message }) {
       alignItems: isUser ? 'flex-end' : 'flex-start',
       marginBottom: 16,
     }}>
-      {!isUser && message.agent && (
-        <div style={{ display: 'flex', gap: 6, marginBottom: 4 }}>
-          <AgentBadge agent={message.agent} />
+      {!isUser && (
+        <div style={{ fontSize: 11, fontWeight: 600, color: 'var(--color-primary)', marginBottom: 4 }}>
+          Buzz
         </div>
       )}
       <div style={{

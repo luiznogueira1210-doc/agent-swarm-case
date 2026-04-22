@@ -6,6 +6,11 @@ export function useChat() {
   const [loading, setLoading] = useState(false)
   const [userId, setUserId] = useState('user_001')
 
+  function changeUser(newUserId) {
+    setUserId(newUserId)
+    setMessages([])
+  }
+
   async function submit(text) {
     if (!text.trim() || loading) return
 
@@ -37,5 +42,5 @@ export function useChat() {
     }
   }
 
-  return { messages, loading, userId, setUserId, submit }
+  return { messages, loading, userId, setUserId: changeUser, submit }
 }
