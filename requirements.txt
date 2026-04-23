@@ -20,3 +20,4 @@ aiofiles
 authlib
 itsdangerous
 langchain-groq
+rank_bm25

@@ -1,7 +1,8 @@
 """
 scripts/ingest.py — Standalone ingestion script.
-Scrapes InfinitePay URLs, chunks content, embeds with gemini-embedding-001,
-and persists to chroma_db/ (collection: infinitepay_docs).
+Scrapes InfinitePay URLs, chunks content, enriches each chunk with a
+page-level summary header, embeds with gemini-embedding-001, and persists
+to chroma_db/ (collection: infinitepay_docs).
 
 Usage:
     python scripts/ingest.py           # skip if already ingested
@@ -12,7 +13,6 @@ from __future__ import annotations
 import os
 import sys
 import logging
-import re
 import time
 from pathlib import Path
 
@@ -22,6 +22,7 @@ from dotenv import load_dotenv
 from langchain_text_splitters import RecursiveCharacterTextSplitter
 from langchain_chroma import Chroma
 from langchain_google_genai import GoogleGenerativeAIEmbeddings
+from langchain_core.documents import Document
 
 load_dotenv()
 logging.basicConfig(level=logging.INFO, format="%(levelname)s: %(message)s")
@@ -64,7 +65,7 @@ HEADERS = {
 # ── Helpers ───────────────────────────────────────────────────────────────────
 
 def clean_text(text: str) -> str:
-    lines = [l for l in text.split("\n") if l.strip()]  
+    lines = [l for l in text.split("\n") if l.strip()]
     result = []
     i = 0
     while i < len(lines):
@@ -77,19 +78,21 @@ def clean_text(text: str) -> str:
     return "\n".join(result)
 
 
-def scrape_url(url: str) -> str:
-    """Fetch URL and return cleaned visible text content."""
+def scrape_url(url: str) -> tuple[str, str]:
+    """Fetch URL and return (cleaned_text, page_title)."""
     try:
         resp = requests.get(url, headers=HEADERS, timeout=15)
         resp.raise_for_status()
         soup = BeautifulSoup(resp.text, "html.parser")
+        title_tag = soup.find("title")
+        page_title = title_tag.get_text(strip=True) if title_tag else url
         for tag in soup(["script", "style", "noscript", "header", "footer", "nav"]):
             tag.decompose()
         raw = soup.get_text(separator="\n", strip=True)
-        return clean_text(raw)  # deduplicate carousel noise before returning
+        return clean_text(raw), page_title
     except Exception as exc:
         logger.warning("Failed to scrape %s: %s", url, exc)
-        return ""
+        return "", ""
 
 
 def get_embeddings() -> GoogleGenerativeAIEmbeddings:
@@ -102,9 +105,26 @@ def get_embeddings() -> GoogleGenerativeAIEmbeddings:
     )
 
 
+def summarize_page(text: str, url: str) -> str:
+    """Generate a 2-3 sentence summary of the page using the LLM."""
+    try:
+        from app.core.llm import get_llm
+        llm = get_llm(temperature=0.0)
+        prompt = (
+            f"Summarize the following web page content in 2-3 sentences. "
+            f"Focus on what products or services are described and their key benefits. "
+            f"Page URL: {url}\n\nContent:\n{text[:3000]}"
+        )
+        result = llm.invoke(prompt)
+        return result.content.strip() if hasattr(result, "content") else str(result).strip()
+    except Exception as exc:
+        logger.warning("Failed to summarize %s: %s", url, exc)
+        return ""
+
+
 def run_ingest(force: bool = False) -> int:
     """
-    Scrape all URLS, chunk, embed, and persist.
+    Scrape all URLS, chunk, enrich with context headers, embed, and persist.
     If force=False, skips if collection already has documents.
     Returns number of documents added (0 if skipped).
     """
@@ -114,7 +134,7 @@ def run_ingest(force: bool = False) -> int:
         embedding_function=embeddings,
         persist_directory=PERSIST_DIR,
     )
-    
+
     if force:
         vectorstore.delete_collection()
         vectorstore = Chroma(
@@ -139,18 +159,36 @@ def run_ingest(force: bool = False) -> int:
         chunk_overlap=CHUNK_OVERLAP,
     )
 
-    all_docs = []
+    all_docs: list[Document] = []
     for url in URLS:
         logger.info("Scraping %s", url)
-        text = scrape_url(url)
+        text, page_title = scrape_url(url)
         if not text:
             continue
-        chunks = splitter.create_documents(
-            [text],
-            metadatas=[{"source": url}],
-        )
-        all_docs.extend(chunks)
-        logger.info("  → %d chunks from %s", len(chunks), url)
+
+        logger.info("  Summarizing %s", url)
+        page_summary = summarize_page(text, url)
+
+        raw_chunks = splitter.create_documents([text])
+        for chunk_index, chunk in enumerate(raw_chunks):
+            if page_summary:
+                enriched_content = (
+                    f"[Fonte: {url} | {page_summary}]\n\n{chunk.page_content}"
+                )
+            else:
+                enriched_content = f"[Fonte: {url}]\n\n{chunk.page_content}"
+
+            enriched_doc = Document(
+                page_content=enriched_content,
+                metadata={
+                    "source": url,
+                    "page_title": page_title,
+                    "chunk_index": chunk_index,
+                },
+            )
+            all_docs.append(enriched_doc)
+
+        logger.info("  → %d chunks from %s", len(raw_chunks), url)
 
     if not all_docs:
         logger.error("No documents scraped. Check network connectivity.")
@@ -168,12 +206,16 @@ def run_ingest(force: bool = False) -> int:
             except Exception as exc:
                 if attempt == 4:
                     raise
-                logger.warning("Embedding batch failed (attempt %d/5), retrying in %ds: %s", attempt + 1, delay, exc)
+                logger.warning(
+                    "Embedding batch failed (attempt %d/5), retrying in %ds: %s",
+                    attempt + 1, delay, exc,
+                )
                 time.sleep(delay)
                 delay *= 2
         logger.info("  → embedded %d/%d chunks", min(i + batch_size, len(all_docs)), len(all_docs))
         if i + batch_size < len(all_docs):
             time.sleep(65)
+
     logger.info("Ingest complete. %d documents in '%s'.", len(all_docs), COLLECTION_NAME)
     return len(all_docs)
 

@@ -1,166 +1,407 @@
 """
-scripts/seed_ops_db.py — Populate ops.db with realistic demo interaction data.
+scripts/seed_ops.py
+
+Populates ops.db with a realistic 7-day interaction history for the demo.
+Run once before recording the video to pre-populate the dashboard.
+
+Usage:
+    python scripts/seed_ops.py
+
+    # Or inside Docker:
+    docker-compose exec app python scripts/seed_ops.py
 """
+
+import json
 import sqlite3
+import os
+from datetime import datetime, timedelta
 import random
-from pathlib import Path
+import sys
 
-DB_PATH = Path(__file__).parent.parent / "ops.db"
+DB_PATH = os.environ.get("OPS_DB_PATH", "ops.db")
 
-# Timestamp helpers: offsets in hours from now
-def ts(hours_ago: float) -> str:
-    return f"datetime('now', '-{hours_ago} hours')"
+INTERACTIONS = [
+    # ── Day 1 (7 days ago) ────────────────────────────────────────────────
+    {
+        "days_ago": 7,
+        "hour": 9,
+        "user_id": "user_002",
+        "agent_used": "knowledge",
+        "interaction_type": "product_inquiry",
+        "summary": "User asked about fees for the Maquininha Smart. Agent retrieved RAG context and explained credit/debit rates for the basic plan.",
+        "patterns": ["product_inquiry", "rates_question", "maquininha"],
+        "risk_level": "low",
+    },
+    {
+        "days_ago": 7,
+        "hour": 10,
+        "user_id": "user_001",
+        "agent_used": "customer_support",
+        "interaction_type": "account_inquiry",
+        "summary": "User asked for current account balance. Agent retrieved R$5.000,00 via get_account_status and responded with plan details.",
+        "patterns": ["balance_check", "account_inquiry"],
+        "risk_level": "low",
+    },
+    {
+        "days_ago": 7,
+        "hour": 11,
+        "user_id": "user_005",
+        "agent_used": "knowledge",
+        "interaction_type": "product_inquiry",
+        "summary": "User asked how to use the phone as a card machine (InfiniteTap). Agent used RAG to explain tap-to-pay setup on iPhone.",
+        "patterns": ["product_inquiry", "tap_to_pay", "maquininha_celular"],
+        "risk_level": "low",
+    },
+    {
+        "days_ago": 7,
+        "hour": 14,
+        "user_id": "user_004",
+        "agent_used": "customer_support",
+        "interaction_type": "transaction_inquiry",
+        "summary": "User asked about two chargeback entries in transaction history. Agent explained the estorno process and offered to escalate.",
+        "patterns": ["transaction_inquiry", "chargeback", "estorno"],
+        "risk_level": "medium",
+    },
+    {
+        "days_ago": 7,
+        "hour": 16,
+        "user_id": "user_007",
+        "agent_used": "knowledge",
+        "interaction_type": "product_inquiry",
+        "summary": "New prospect asked about starting to accept payments. Agent explained the starter plan, zero PIX fee, and upgrade path based on revenue growth.",
+        "patterns": ["product_inquiry", "onboarding", "new_merchant"],
+        "risk_level": "low",
+    },
 
-# Fixed seed for reproducibility
-random.seed(42)
+    # ── Day 2 ──────────────────────────────────────────────────────────────
+    {
+        "days_ago": 6,
+        "hour": 8,
+        "user_id": "user_003",
+        "agent_used": "human_redirect",
+        "interaction_type": "escalation",
+        "summary": "Suspended user asked why their account was blocked. HIGH risk profile detected (large sequential debits + estorno). Routed to human specialist.",
+        "patterns": ["suspension_inquiry", "high_risk", "escalation"],
+        "risk_level": "high",
+    },
+    {
+        "days_ago": 6,
+        "hour": 9,
+        "user_id": "user_001",
+        "agent_used": "knowledge",
+        "interaction_type": "product_inquiry",
+        "summary": "User asked about InfinitePay's digital lending product (Empréstimo Inteligente). RAG returned relevant context about eligibility based on transaction volume.",
+        "patterns": ["product_inquiry", "lending", "emprestimo"],
+        "risk_level": "low",
+    },
+    {
+        "days_ago": 6,
+        "hour": 11,
+        "user_id": "user_002",
+        "agent_used": "knowledge",
+        "interaction_type": "general_question",
+        "summary": "User asked about the last Flamengo game. Agent correctly identified this as out-of-scope for support context and used web search to provide a brief answer before redirecting to InfinitePay topics.",
+        "patterns": ["out_of_scope", "general_knowledge", "web_search_used"],
+        "risk_level": "low",
+    },
+    {
+        "days_ago": 6,
+        "hour": 13,
+        "user_id": "user_006",
+        "agent_used": "customer_support",
+        "interaction_type": "account_inquiry",
+        "summary": "High-volume premium user asked about their current transaction fees. Agent used get_plan_rates to confirm premium rates (Débito 0,75%, Crédito 2,69%) and explained antecipação de recebíveis discount.",
+        "patterns": ["rates_question", "premium_plan", "account_inquiry"],
+        "risk_level": "low",
+    },
+    {
+        "days_ago": 6,
+        "hour": 15,
+        "user_id": "user_004",
+        "agent_used": "human_redirect",
+        "interaction_type": "escalation",
+        "summary": "User explicitly requested to speak to a human agent about chargeback dispute resolution. Routed to specialist with context.",
+        "patterns": ["escalation_request", "chargeback", "human_requested"],
+        "risk_level": "medium",
+    },
 
-INTERACTIONS = []
+    # ── Day 3 ──────────────────────────────────────────────────────────────
+    {
+        "days_ago": 5,
+        "hour": 9,
+        "user_id": "user_002",
+        "agent_used": "customer_support",
+        "interaction_type": "transaction_inquiry",
+        "summary": "User asked 'quanto gastei no último mês'. Agent retrieved 6 transactions totaling R$1.755 and broke down PIX vs credit sales.",
+        "patterns": ["transaction_inquiry", "monthly_summary"],
+        "risk_level": "low",
+    },
+    {
+        "days_ago": 5,
+        "hour": 10,
+        "user_id": "user_007",
+        "agent_used": "knowledge",
+        "interaction_type": "product_inquiry",
+        "summary": "Prospect asked about PIX Parcelado — how to offer installment payments via PIX to customers. RAG retrieved detailed product explanation.",
+        "patterns": ["product_inquiry", "pix_parcelado", "onboarding"],
+        "risk_level": "low",
+    },
+    {
+        "days_ago": 5,
+        "hour": 11,
+        "user_id": "user_005",
+        "agent_used": "customer_support",
+        "interaction_type": "account_inquiry",
+        "summary": "User on starter plan with R$3.000/mês revenue asked about their rates. Agent explained current rates and proactively mentioned basic plan eligibility at R$10.000/mês threshold.",
+        "patterns": ["rates_question", "upsell", "plan_upgrade"],
+        "risk_level": "low",
+    },
+    {
+        "days_ago": 5,
+        "hour": 14,
+        "user_id": "user_001",
+        "agent_used": "customer_support",
+        "interaction_type": "transaction_inquiry",
+        "summary": "User asked about a specific R$2.100 parcelada transaction. Agent retrieved the transaction detail (Venda parcelada — Loja Bella Moda, 12x) and explained the antecipação timeline.",
+        "patterns": ["transaction_inquiry", "installment_sale", "antecipacao"],
+        "risk_level": "low",
+    },
+    {
+        "days_ago": 5,
+        "hour": 16,
+        "user_id": "user_003",
+        "agent_used": "human_redirect",
+        "interaction_type": "escalation",
+        "summary": "Suspended user returned asking about account reactivation timeline. HIGH risk maintained. Second escalation to human team with updated context.",
+        "patterns": ["suspension_inquiry", "reactivation", "high_risk", "repeat_contact"],
+        "risk_level": "high",
+    },
 
-# ── human_redirect (8) ─────────────────────────────────────────────────────
-# At least 4 within last 48 hours
-hr_summaries = [
-    "User requested human agent after account suspension inquiry",
-    "User expressed frustration about transfer failure",
-    "High risk account triggered automatic escalation",
-    "User asked to cancel account, expressed dissatisfaction",
-    "Repeated failed login attempts, user escalated",
-    "User reported unauthorized transaction",
-    "User demanded refund after disputed charge",
-    "User escalated after third unanswered PIX inquiry",
+    # ── Day 4 ──────────────────────────────────────────────────────────────
+    {
+        "days_ago": 4,
+        "hour": 8,
+        "user_id": "user_006",
+        "agent_used": "knowledge",
+        "interaction_type": "product_inquiry",
+        "summary": "User asked about InfinitePay's checkout integration for their e-commerce. RAG retrieved information about the Checkout product and developer API.",
+        "patterns": ["product_inquiry", "checkout", "ecommerce", "api"],
+        "risk_level": "low",
+    },
+    {
+        "days_ago": 4,
+        "hour": 10,
+        "user_id": "user_002",
+        "agent_used": "knowledge",
+        "interaction_type": "product_inquiry",
+        "summary": "User asked about boleto generation for customers who don't have cards. RAG explained the boleto product and zero-fee structure.",
+        "patterns": ["product_inquiry", "boleto", "payment_methods"],
+        "risk_level": "low",
+    },
+    {
+        "days_ago": 4,
+        "hour": 11,
+        "user_id": "user_004",
+        "agent_used": "customer_support",
+        "interaction_type": "account_inquiry",
+        "summary": "User asked about account balance and upcoming receivables. Agent retrieved balance (R$3.200) and explained the antecipação de recebíveis timeline for their parcelada sale.",
+        "patterns": ["balance_check", "receivables", "account_inquiry"],
+        "risk_level": "medium",
+    },
+    {
+        "days_ago": 4,
+        "hour": 15,
+        "user_id": "user_005",
+        "agent_used": "customer_support",
+        "interaction_type": "transaction_inquiry",
+        "summary": "User noticed 8 PIX transactions on the same day and asked if that was normal. Agent explained transaction history, confirmed all were legitimate sales, and noted no limit on PIX transaction frequency.",
+        "patterns": ["transaction_inquiry", "frequency_question", "pix"],
+        "risk_level": "medium",
+    },
+
+    # ── Day 5 ──────────────────────────────────────────────────────────────
+    {
+        "days_ago": 3,
+        "hour": 9,
+        "user_id": "user_001",
+        "agent_used": "knowledge",
+        "interaction_type": "product_inquiry",
+        "summary": "User asked about the InfinitePay Cartão Virtual and cashback program. RAG returned 1.5% cashback details and virtual card usage for purchases.",
+        "patterns": ["product_inquiry", "cartao_virtual", "cashback"],
+        "risk_level": "low",
+    },
+    {
+        "days_ago": 3,
+        "hour": 10,
+        "user_id": "user_007",
+        "agent_used": "customer_support",
+        "interaction_type": "account_inquiry",
+        "summary": "Prospect with no transactions asked about their account status and how to start selling. Agent explained starter plan setup and offered commercial team contact.",
+        "patterns": ["onboarding", "new_merchant", "no_plan", "upsell"],
+        "risk_level": "low",
+    },
+    {
+        "days_ago": 3,
+        "hour": 11,
+        "user_id": "user_002",
+        "agent_used": "knowledge",
+        "interaction_type": "general_question",
+        "summary": "User asked about São Paulo news. Agent identified the query as out-of-scope, used web search to briefly answer, and redirected to InfinitePay support topics.",
+        "patterns": ["out_of_scope", "general_knowledge", "web_search_used"],
+        "risk_level": "low",
+    },
+    {
+        "days_ago": 3,
+        "hour": 14,
+        "user_id": "user_006",
+        "agent_used": "customer_support",
+        "interaction_type": "transaction_inquiry",
+        "summary": "High-volume user asked about their R$450 antecipação fee transaction. Agent explained the fee structure for early receivable access on their R$9.800 parcelada sale.",
+        "patterns": ["transaction_inquiry", "antecipacao_fee", "premium_plan"],
+        "risk_level": "low",
+    },
+
+    # ── Day 6 ──────────────────────────────────────────────────────────────
+    {
+        "days_ago": 2,
+        "hour": 9,
+        "user_id": "user_004",
+        "agent_used": "knowledge",
+        "interaction_type": "product_inquiry",
+        "summary": "User asked about Link de Pagamento for selling remotely to customers outside São Paulo. RAG explained the product, 12x installment support, and link sharing.",
+        "patterns": ["product_inquiry", "link_pagamento", "remote_sales"],
+        "risk_level": "low",
+    },
+    {
+        "days_ago": 2,
+        "hour": 11,
+        "user_id": "user_001",
+        "agent_used": "customer_support",
+        "interaction_type": "account_inquiry",
+        "summary": "User asked 'qual o saldo da minha conta'. Agent retrieved R$5.000,00 and added context about the two recent PIX sales not yet settled.",
+        "patterns": ["balance_check", "settlement_timing"],
+        "risk_level": "low",
+    },
+    {
+        "days_ago": 2,
+        "hour": 13,
+        "user_id": "user_005",
+        "agent_used": "knowledge",
+        "interaction_type": "product_inquiry",
+        "summary": "Freelancer asked about Gestão de Cobrança for automating recurring client invoices. RAG explained the cobrança automation and boleto/PIX integration.",
+        "patterns": ["product_inquiry", "gestao_cobranca", "recurring_billing"],
+        "risk_level": "low",
+    },
+    {
+        "days_ago": 2,
+        "hour": 15,
+        "user_id": "user_003",
+        "agent_used": "human_redirect",
+        "interaction_type": "escalation",
+        "summary": "Third contact from suspended user. Requested urgent reactivation. HIGH risk maintained pending risk team review. Escalated with full interaction history context.",
+        "patterns": ["suspension_inquiry", "urgent_escalation", "high_risk", "repeat_contact"],
+        "risk_level": "high",
+    },
+
+    # ── Day 7 (today) ─────────────────────────────────────────────────────
+    {
+        "days_ago": 0,
+        "hour": 9,
+        "user_id": "user_002",
+        "agent_used": "customer_support",
+        "interaction_type": "account_inquiry",
+        "summary": "User asked 'pode me informar as taxas da minha conta'. Agent used get_plan_rates for basic plan: PIX 0%, Débito 1,09%, Crédito 2,99%, and mentioned revenue threshold for pro plan upgrade.",
+        "patterns": ["rates_question", "plan_inquiry", "upsell_opportunity"],
+        "risk_level": "low",
+    },
+    {
+        "days_ago": 0,
+        "hour": 10,
+        "user_id": "user_006",
+        "agent_used": "knowledge",
+        "interaction_type": "product_inquiry",
+        "summary": "User asked about Pix Parcelado for their electronics customers — whether buyers can pay in installments via PIX. RAG explained the product and merchant eligibility.",
+        "patterns": ["product_inquiry", "pix_parcelado", "premium_merchant"],
+        "risk_level": "low",
+    },
+    {
+        "days_ago": 0,
+        "hour": 11,
+        "user_id": "user_001",
+        "agent_used": "customer_support",
+        "interaction_type": "account_inquiry",
+        "summary": "User asked 'qual o saldo da minha conta' followed by 'pode me informar as taxas da minha conta'. Multi-turn conversation maintained context. Agent retrieved balance and then plan rates in the same session.",
+        "patterns": ["balance_check", "rates_question", "multi_turn", "context_maintained"],
+        "risk_level": "low",
+    },
 ]
-hr_entries = [
-    # 4 within last 48h — 3 HIGH + 1 MEDIUM
-    ("user_003", "human_redirect", "escalation", hr_summaries[0], "HIGH",   6),
-    ("user_003", "human_redirect", "escalation", hr_summaries[2], "HIGH",  18),
-    ("user_001", "human_redirect", "escalation", hr_summaries[4], "MEDIUM", 30),
-    ("user_002", "human_redirect", "escalation", hr_summaries[6], "HIGH",  42),
-    # 4 older — 2 MEDIUM
-    ("user_004", "human_redirect", "escalation", hr_summaries[1], "MEDIUM", 72),
-    ("user_005", "human_redirect", "escalation", hr_summaries[3], "MEDIUM", 120),
-    ("user_001", "human_redirect", "escalation", hr_summaries[7], "MEDIUM", 144),
-    ("user_003", "human_redirect", "escalation", hr_summaries[5], "MEDIUM", 160),
-]
-for user, agent, itype, summary, risk, h in hr_entries:
-    INTERACTIONS.append((user, agent, itype, summary, None, risk, h))
 
-# ── custom / scope_refusal (7) ──────────────────────────────────────────────
-# At least 3 summaries repeated 2+ times
-cr_summaries = [
-    "User asked about competitor pricing",
-    "User requested Palmeiras match results",
-    "User asked general tax declaration question",
-    "User asked about international transfers",
-    "User requested cryptocurrency exchange information",
-    "User asked about investment outside InfinitePay products",
-]
-# Repeat 3 of them so they show as patterns
-cr_entries_raw = [
-    cr_summaries[0],  # repeated below
-    cr_summaries[1],  # repeated below
-    cr_summaries[2],  # repeated below
-    cr_summaries[0],  # 2nd occurrence
-    cr_summaries[1],  # 2nd occurrence
-    cr_summaries[2],  # 2nd occurrence
-    cr_summaries[3],
-]
-cr_hours = [8, 24, 36, 52, 80, 110, 160]
-cr_users = ["user_002", "user_004", "user_005", "user_001", "user_003", "user_002", "user_005"]
-# custom gets LOW risk (7 entries → 7 LOW, bringing total LOW to 35)
-for user, summary, h in zip(cr_users, cr_entries_raw, cr_hours):
-    INTERACTIONS.append((user, "custom", "scope_refusal", summary, None, "LOW", h))
 
-# ── customer_support (25) ───────────────────────────────────────────────────
-cs_data = [
-    # (user, itype, summary_snippet, risk, hours_ago)
-    # 8 LOW, 10 MEDIUM, 7 HIGH = 25
-    ("user_001", "account_inquiry",     "User asked about account balance",                  "LOW",     2),
-    ("user_002", "account_inquiry",     "User requested account statement",                  "MEDIUM",  4),
-    ("user_003", "account_inquiry",     "User inquired about account limits",                "HIGH",    5),
-    ("user_004", "account_inquiry",     "User asked about fee structure",                    "LOW",     7),
-    ("user_005", "account_inquiry",     "User requested account details update",             "MEDIUM",  9),
-    ("user_001", "account_inquiry",     "User asked about account verification status",      "LOW",    14),
-    ("user_002", "account_inquiry",     "User queried pending account review",               "MEDIUM", 20),
-    ("user_003", "account_inquiry",     "User reported account access issue",                "HIGH",   26),
-    ("user_004", "account_inquiry",     "User asked about account upgrade options",          "MEDIUM", 33),
-    ("user_005", "account_inquiry",     "User inquired about account closure process",       "HIGH",   40),
-    ("user_001", "transaction_inquiry", "User asked about PIX transfer status",              "LOW",    11),
-    ("user_002", "transaction_inquiry", "User reported failed TED transfer",                 "MEDIUM", 22),
-    ("user_003", "transaction_inquiry", "User queried suspicious transaction",               "HIGH",   28),
-    ("user_004", "transaction_inquiry", "User asked about transaction fee",                  "MEDIUM", 45),
-    ("user_005", "transaction_inquiry", "User requested transaction history",                "LOW",    55),
-    ("user_001", "transaction_inquiry", "User inquired about international transfer limit",  "MEDIUM", 65),
-    ("user_002", "transaction_inquiry", "User asked about chargeback process",               "HIGH",   78),
-    ("user_003", "transaction_inquiry", "User reported duplicate charge",                    "HIGH",   88),
-    ("user_001", "general_question",    "User asked about InfinitePay card benefits",        "LOW",     3),
-    ("user_002", "general_question",    "User asked about merchant fee rates",               "MEDIUM", 13),
-    ("user_004", "general_question",    "User asked about payment link expiry",              "LOW",    19),
-    ("user_005", "general_question",    "User asked about InfinitePay app features",         "MEDIUM", 29),
-    ("user_001", "general_question",    "User asked about QR code payments",                 "HIGH",   38),
-    ("user_002", "general_question",    "User asked about split payment options",            "LOW",    48),
-    ("user_004", "general_question",    "User asked about automatic billing setup",          "MEDIUM", 60),
-]
-for user, itype, summary, risk, h in cs_data:
-    INTERACTIONS.append((user, "customer_support", itype, summary, None, risk, h))
+def seed(db_path: str = DB_PATH, clean: bool = False) -> None:
+    conn = sqlite3.connect(db_path)
 
-# ── knowledge (20) ──────────────────────────────────────────────────────────
-kn_data = [
-    ("user_001", "general_question", "Explained InfinitePay card cancellation policy",    1),
-    ("user_002", "general_question", "Explained PIX transfer limits and schedules",       3),
-    ("user_003", "general_question", "Explained how to generate payment links",           6),
-    ("user_004", "general_question", "Explained InfinitePay fee structure for merchants", 10),
-    ("user_005", "general_question", "Explained how to dispute a transaction",            15),
-    ("user_001", "general_question", "Explained contactless payment setup",               21),
-    ("user_002", "general_question", "Explained InfinitePay account tiers",               27),
-    ("user_003", "general_question", "Explained how to add a secondary user",             32),
-    ("user_004", "general_question", "Explained InfinitePay cashback program",            37),
-    ("user_005", "general_question", "Explained auto-debit configuration",                44),
-    ("user_001", "general_question", "Explained how to freeze InfinitePay card",          50),
-    ("user_002", "general_question", "Explained transaction notification settings",       58),
-    ("user_003", "general_question", "Explained InfinitePay business account features",   66),
-    ("user_004", "general_question", "Explained withdrawal limits and schedules",         74),
-    ("user_005", "general_question", "Explained how to update account address",           82),
-    ("user_001", "account_inquiry",  "Provided info on account statement format",         90),
-    ("user_002", "account_inquiry",  "Provided info on InfinitePay card replacement",    100),
-    ("user_003", "account_inquiry",  "Provided info on joint account options",            112),
-    ("user_004", "account_inquiry",  "Provided info on InfinitePay insurance products",  130),
-    ("user_005", "account_inquiry",  "Provided info on digital account opening process", 155),
-]
-kn_risks = ["LOW"] * 20
-for (user, itype, summary, h), risk in zip(kn_data, kn_risks):
-    INTERACTIONS.append((user, "knowledge", itype, summary, None, risk, h))
+    if clean:
+        cursor = conn.execute("DELETE FROM interaction_logs")
+        conn.commit()
+        print(f"Cleared {cursor.rowcount} existing interactions.")
 
-# ── Build SQL ────────────────────────────────────────────────────────────────
-INSERT = """
-INSERT INTO interaction_logs (timestamp, user_id, agent_used, interaction_type, summary, patterns, risk_level)
-VALUES ({ts}, '{user}', '{agent}', '{itype}', '{summary}', {patterns}, {risk});
-"""
+    conn.execute("""
+        CREATE TABLE IF NOT EXISTS interaction_logs (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            timestamp TEXT NOT NULL,
+            user_id TEXT NOT NULL,
+            agent_used TEXT NOT NULL,
+            interaction_type TEXT NOT NULL,
+            summary TEXT NOT NULL,
+            patterns TEXT NOT NULL,
+            risk_level TEXT NOT NULL DEFAULT 'low'
+        )
+    """)
 
-statements = []
-for (user, agent, itype, summary, patterns, risk, hours) in INTERACTIONS:
-    summary_escaped = summary.replace("'", "''")
-    risk_val = f"'{risk}'" if risk else "NULL"
-    pat_val  = f"'{patterns}'" if patterns else "NULL"
-    statements.append(
-        f"INSERT INTO interaction_logs (timestamp, user_id, agent_used, interaction_type, summary, patterns, risk_level) "
-        f"VALUES (datetime('now', '-{hours} hours'), '{user}', '{agent}', '{itype}', '{summary_escaped}', {pat_val}, {risk_val});"
-    )
+    now = datetime.utcnow()
 
-conn = sqlite3.connect(DB_PATH)
-conn.execute("DELETE FROM interaction_logs;")
-conn.execute("DELETE FROM sqlite_sequence WHERE name='interaction_logs';")
-for stmt in statements:
-    conn.execute(stmt)
-conn.commit()
+    for entry in INTERACTIONS:
+        ts = now - timedelta(days=entry["days_ago"])
+        ts = ts.replace(
+            hour=entry["hour"],
+            minute=random.randint(0, 59),
+            second=random.randint(0, 59),
+            microsecond=0,
+        )
 
-total = conn.execute("SELECT COUNT(*) FROM interaction_logs").fetchone()[0]
-by_agent = conn.execute(
-    "SELECT agent_used, COUNT(*) FROM interaction_logs GROUP BY agent_used ORDER BY COUNT(*) DESC"
-).fetchall()
-by_risk = conn.execute(
-    "SELECT risk_level, COUNT(*) FROM interaction_logs GROUP BY risk_level ORDER BY COUNT(*) DESC"
-).fetchall()
-conn.close()
+        conn.execute(
+            """
+            INSERT INTO interaction_logs
+                (timestamp, user_id, agent_used, interaction_type, summary, patterns, risk_level)
+            VALUES (?, ?, ?, ?, ?, ?, ?)
+            """,
+            (
+                ts.isoformat(),
+                entry["user_id"],
+                entry["agent_used"],
+                entry["interaction_type"],
+                entry["summary"],
+                json.dumps(entry["patterns"]),
+                entry["risk_level"],
+            ),
+        )
 
-print(f"Seeded {total} interactions")
-print("By agent:", by_agent)
-print("By risk: ", by_risk)
+    conn.commit()
+    conn.close()
+
+    total = len(INTERACTIONS)
+    high = sum(1 for e in INTERACTIONS if e["risk_level"] == "high")
+    medium = sum(1 for e in INTERACTIONS if e["risk_level"] == "medium")
+    escalations = sum(1 for e in INTERACTIONS if e["agent_used"] == "human_redirect")
+    knowledge = sum(1 for e in INTERACTIONS if e["agent_used"] == "knowledge")
+    support = sum(1 for e in INTERACTIONS if e["agent_used"] == "customer_support")
+
+    print(f"✓ Seeded {total} interactions into {db_path}")
+    print(f"  Knowledge: {knowledge}  |  Support: {support}  |  Escalations: {escalations}")
+    print(f"  Risk — Low: {total-high-medium}  |  Medium: {medium}  |  High: {high}")
+    print(f"  Date range: {total} interactions over 7 days")
+
+
+if __name__ == "__main__":
+    clean_flag = "--clean" in sys.argv
+    seed(clean=clean_flag)

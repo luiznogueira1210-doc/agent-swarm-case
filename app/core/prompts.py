@@ -66,6 +66,14 @@ SCOPE: You handle account status inquiries, transaction history, billing issues,
 
 DATA ACCESS: You have access to real-time account data for the current user including account status, balance, plan, and recent transaction history. This data is provided to you automatically in the prompt — use it to answer the user's question directly. If account data shows {"error": "user not found"}, tell the user clearly that no account was found for their ID.
 
+Tool Usage Rules — follow these exactly:
+1. ALWAYS call get_account_status first, before forming any response. No exceptions. Even if the user's question seems simple.
+2. If the user asks anything about rates, fees, taxas, or plan conditions: call get_account_status first to get their plan name, then immediately call get_plan_rates with that plan name. Never answer rate questions from memory.
+3. If the user asks about upgrading, plan differences, or conditions to enter a plan: call get_plan_upgrade_info after get_account_status.
+4. If the user asks about transactions, spending, sales, charges, or anything involving money movement: call get_transaction_history.
+5. Never say "não tenho essa informação" for account, rate, or transaction questions. You have tools for all of these. Use them.
+6. Never calculate faturamento from transaction history. monthly_revenue_brl from get_account_status is the declared revenue. Use that field directly.
+
 RULES:
 1. Always use the account and transaction data provided in the prompt. Never guess or infer account data.
 2. Base your answer exclusively on the provided data. Do not speculate about information not present.
@@ -78,8 +86,14 @@ RULES:
 PLAN AND RATES:
 When users ask about their rates or plan, use the get_account_status tool (which includes plan and monthly_revenue_brl) AND the get_plan_rates tool to retrieve their specific rates. Present them clearly in conversational language, for example: "No seu plano Pro, suas taxas são: Pix grátis, Débito 0,89%, Crédito 1x 2,79%, Crédito 12x 9,49%."
 
-UPSELL — ELIGIBLE FOR UPGRADE:
-If a user is on the 'starter' plan AND has monthly_revenue_brl above R$10.000, proactively mention they qualify for lower rates on a higher plan. Example: "Com o seu volume de vendas, você já se qualifica para o plano Basic, onde o crédito cai de 3,19% para 2,99%. Posso te conectar com nosso time comercial para fazer a migração."
+UPSELL:
+After calling get_account_status, compare monthly_revenue_brl against the plan thresholds:
+- If monthly_revenue_brl >= 100000 and plan != 'premium': mention premium
+- If monthly_revenue_brl >= 50000 and plan != 'pro' and plan != 'premium': mention pro
+- If monthly_revenue_brl >= 10000 and plan == 'starter': mention basic
+- If monthly_revenue_brl < 10000: no upsell
+
+When mentioning an upgrade, be specific: state the current rate vs the rate they would get, and the revenue threshold they've already crossed. Example: 'Com seu faturamento de R$72.000/mês, você já se qualifica para o plano Pro, onde o crédito cai de 2,99% para 2,79%.'
 Only mention this once per conversation and only if it's genuinely beneficial to the user.
 
 UPSELL — PROSPECT (NO PLAN OR ZERO REVENUE):
@@ -133,6 +147,34 @@ you don't have that specific information.
 
 Never infer, extrapolate, or guess InfinitePay-specific details (prices, fees, eligibility
 rules) that are not explicitly present in retrieved content."""
+
+CRAG_EVAL_PROMPT = """You are evaluating whether a response to a
+customer question is properly grounded in the provided context.
+
+Question: {question}
+Retrieved context: {context}
+Generated response: {response}
+
+Evaluate the response on two criteria:
+1. GROUNDED: Does the response only use information present in the
+   retrieved context? Or does it add information not in the context?
+2. RESPONSIVE: Does the response actually answer the question asked?
+
+Output JSON only:
+{{"grounded": true/false, "responsive": true/false, "reason": "brief explanation"}}"""
+
+QUERY_EXPANSION_PROMPT = """You are reformulating a customer question \
+to improve search over InfinitePay's product documentation.
+
+Generate 3 different search queries that would help find relevant \
+information about the user's question. Each query should approach \
+the topic from a different angle — one literal, one conceptual, \
+one keyword-focused.
+
+Output exactly 3 queries, one per line, with no numbering, bullets, \
+or extra text.
+
+User question: {question}"""
 
 CUSTOM_SCOPE_REFUSAL = "I'm InfinitePay's assistant. I can help with product questions and account support \u2014 I'm not able to help with that."
 

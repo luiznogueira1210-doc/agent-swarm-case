@@ -36,31 +36,36 @@ def test_retriever_config():
     assert EMBEDDING_MODEL == "models/gemini-embedding-001"
 
 
-# ── Test 3: RAG chain invokes retriever and LLM ───────────────────────────────
+# ── Test 3: RAG chain returns RAGResult ──────────────────────────────────────
 
 def test_rag_chain_invocation():
-    """Chain should call retriever and LLM; returns string from LLM."""
-    mock_docs = [MagicMock(page_content="InfinitePay charges 0% MDR for Pix.")]
+    """Chain should return a RAGResult with answer, context, and sources."""
+    mock_doc = MagicMock()
+    mock_doc.page_content = "InfinitePay charges 0% MDR for Pix."
+    mock_doc.metadata = {"source": "https://infinitepay.io/pix"}
+
     mock_retriever = MagicMock()
-    mock_retriever.invoke = MagicMock(return_value=mock_docs)
+    mock_retriever.invoke = MagicMock(return_value=[mock_doc])
 
     mock_llm_response = MagicMock()
     mock_llm_response.content = "InfinitePay Pix fee is 0%."
 
-    with patch("app.rag.chain.get_retriever", return_value=mock_retriever), \
+    with patch("app.rag.chain.get_multi_query_retriever", return_value=mock_retriever), \
          patch("app.rag.chain.get_llm") as mock_get_llm:
 
         mock_llm = MagicMock()
         mock_llm.invoke = MagicMock(return_value=mock_llm_response)
         mock_get_llm.return_value = mock_llm
 
-        # Clear lru_cache to force rebuild with mocks
         from app.rag import chain as chain_mod
         chain_mod.get_rag_chain.cache_clear()
 
         chain = chain_mod.get_rag_chain()
-        # Chain is LCEL Runnable; verify it can be invoked
-        assert chain is not None
+        result = chain.invoke({"question": "What is the Pix fee?"})
+
+        assert result.answer == "InfinitePay Pix fee is 0%."
+        assert "InfinitePay charges 0% MDR for Pix." in result.context
+        assert "https://infinitepay.io/pix" in result.sources
         chain_mod.get_rag_chain.cache_clear()
 
 
