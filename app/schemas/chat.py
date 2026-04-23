@@ -17,5 +17,6 @@ class ChatRequest(BaseModel):
 
 class ChatResponse(BaseModel):
     model_config = ConfigDict(use_enum_values=True)
+    agent_used: str
     response: str
     metadata: dict = {}

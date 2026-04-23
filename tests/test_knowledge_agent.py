@@ -82,7 +82,7 @@ def test_knowledge_agent_run_uses_rag():
     assert isinstance(result, str)
     assert result == "InfinitePay maquininha starts at R$89."
     mock_executor.invoke.assert_called_once_with(
-        {"input": "What is the price of maquininha?"}
+        {"input": "What is the price of maquininha?", "chat_history": []}
     )
 
 
@@ -167,4 +167,4 @@ async def test_chat_endpoint_knowledge_dispatch():
         body = response.json()
         assert body["agent_used"] == "KNOWLEDGE"
         assert body["response"] == "Maquininha starts at R$89."
-        mock_run.assert_called_once_with("What is the maquininha price?")
+        mock_run.assert_called_once_with("What is the maquininha price?", history=[])

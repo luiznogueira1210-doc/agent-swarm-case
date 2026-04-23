@@ -1,3 +1,4 @@
+import json
 import logging
 import os
 import re
@@ -6,7 +7,7 @@ from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException
 
 from app.agents.router import RouterAgent
 from app.core.auth_middleware import require_auth
-from app.schemas.chat import ChatRequest, ChatResponse
+from app.schemas.chat import AgentType, ChatRequest, ChatResponse
 import app.core.llm as llm_module
 from app.core.prompts import CUSTOM_SCOPE_REFUSAL
 from app.db.ops_db import log_interaction
@@ -59,26 +60,26 @@ def _dispatch(agent_type: AgentType, message: str, user_id: str, history: list[d
     """
     if agent_type == AgentType.KNOWLEDGE:
         from app.agents.knowledge_agent import KnowledgeAgent
-        return KnowledgeAgent().run(message, history=history), "knowledge", None
+        return KnowledgeAgent().run(message, history=history), "KNOWLEDGE", None
 
     if agent_type == AgentType.CUSTOMER_SUPPORT:
         from app.agents.customer_support_agent import CustomerSupportAgent
         result, assessment = CustomerSupportAgent().run(message, user_id, history=history)
         if isinstance(result, dict) and result.get("type") == "human_handoff":
             logger.info("CustomerSupportAgent escalated to human: %s", result)
-            return _HUMAN_HANDOFF_READABLE, "human_redirect", assessment
-        return result, "customer_support", assessment
+            return json.dumps(result), "HUMAN_REDIRECT", assessment
+        return result, "CUSTOMER_SUPPORT", assessment
 
     if agent_type == AgentType.ESCALATION or (
-        isinstance(agent_type, str) and agent_type == "human_redirect"
+        isinstance(agent_type, str) and agent_type == "HUMAN_REDIRECT"
     ):
         from app.agents.human_redirect_agent import HumanRedirectAgent
         result = HumanRedirectAgent().run(message, user_id)
         logger.info("HumanRedirectAgent payload: %s", result)
-        return _HUMAN_HANDOFF_READABLE, "human_redirect", None
+        return json.dumps(result), "HUMAN_REDIRECT", None
 
     # CUSTOM / fallback — deterministic scope refusal, no LLM call
-    return CUSTOM_SCOPE_REFUSAL, "custom", None
+    return CUSTOM_SCOPE_REFUSAL, "CUSTOM", None
 
 
 @chat_router.post("/chat", response_model=ChatResponse)
@@ -92,8 +93,9 @@ async def chat(request: ChatRequest, background_tasks: BackgroundTasks, _: str =
         guardrail_result = check_guardrails(request.message)
         if guardrail_result.blocked:
             return ChatResponse(
+                agent_used="guardrails",
                 response="I'm sorry, I can't help with that.",
-                metadata={},
+                metadata={"agent": "guardrails"},
             )
         effective_message = guardrail_result.reframed or request.message
         # ──────────────────────────────────────────────────────────────────
@@ -105,25 +107,27 @@ async def chat(request: ChatRequest, background_tasks: BackgroundTasks, _: str =
 
         agent_type = RouterAgent().classify(effective_message)
         response_text, agent_label, assessment = _dispatch(agent_type, effective_message, safe_user_id, history=request.history)
-        if agent_label != "custom":
+        agent_key = agent_label.lower()
+        if agent_label != "CUSTOM":
             background_tasks.add_task(
                 run_ops_intelligence,
                 safe_user_id,
-                agent_label,
+                agent_key,
                 effective_message,
                 response_text,
                 assessment.risk_level if assessment else None,
             )
         if assessment is not None:
             metadata = {
-                "agent": agent_label,
+                "agent": agent_key,
                 "risk_level": assessment.risk_level,
                 "signals": assessment.signals,
                 "reasoning": assessment.reasoning,
             }
         else:
-            metadata = {"agent": agent_label}
+            metadata = {"agent": agent_key}
         return ChatResponse(
+            agent_used=agent_label,
             response=response_text,
             metadata=metadata,
         )
