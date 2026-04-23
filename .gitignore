@@ -25,6 +25,9 @@ results.json
 .vscode/
 .idea/
 
+# Review
+SUBMISSION_REVIEW.md
+
 # OS
 .DS_Store
 Autobahn/
