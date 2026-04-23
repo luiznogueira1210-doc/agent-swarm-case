@@ -6,7 +6,7 @@ from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException
 
 from app.agents.router import RouterAgent
 from app.core.auth_middleware import require_auth
-from app.schemas.chat import AgentType, ChatRequest, ChatResponse
+from app.schemas.chat import ChatRequest, ChatResponse
 import app.core.llm as llm_module
 from app.core.prompts import CUSTOM_SCOPE_REFUSAL
 from app.db.ops_db import log_interaction
@@ -52,18 +52,18 @@ _HUMAN_HANDOFF_READABLE = (
 )
 
 
-def _dispatch(agent_type: AgentType, message: str, user_id: str) -> tuple:
+def _dispatch(agent_type: AgentType, message: str, user_id: str, history: list[dict] = []) -> tuple:
     """
     Returns (response_text, agent_label, assessment_or_none).
     assessment is a RiskAssessment object or None if Risk Agent did not run.
     """
     if agent_type == AgentType.KNOWLEDGE:
         from app.agents.knowledge_agent import KnowledgeAgent
-        return KnowledgeAgent().run(message), "knowledge", None
+        return KnowledgeAgent().run(message, history=history), "knowledge", None
 
     if agent_type == AgentType.CUSTOMER_SUPPORT:
         from app.agents.customer_support_agent import CustomerSupportAgent
-        result, assessment = CustomerSupportAgent().run(message, user_id)
+        result, assessment = CustomerSupportAgent().run(message, user_id, history=history)
         if isinstance(result, dict) and result.get("type") == "human_handoff":
             logger.info("CustomerSupportAgent escalated to human: %s", result)
             return _HUMAN_HANDOFF_READABLE, "human_redirect", assessment
@@ -92,9 +92,8 @@ async def chat(request: ChatRequest, background_tasks: BackgroundTasks, _: str =
         guardrail_result = check_guardrails(request.message)
         if guardrail_result.blocked:
             return ChatResponse(
-                agent_used=AgentType.CUSTOM,
                 response="I'm sorry, I can't help with that.",
-                metadata={"agent": "guardrails"},
+                metadata={},
             )
         effective_message = guardrail_result.reframed or request.message
         # ──────────────────────────────────────────────────────────────────
@@ -105,7 +104,7 @@ async def chat(request: ChatRequest, background_tasks: BackgroundTasks, _: str =
         ).strip() or "unknown"
 
         agent_type = RouterAgent().classify(effective_message)
-        response_text, agent_label, assessment = _dispatch(agent_type, effective_message, safe_user_id)
+        response_text, agent_label, assessment = _dispatch(agent_type, effective_message, safe_user_id, history=request.history)
         if agent_label != "custom":
             background_tasks.add_task(
                 run_ops_intelligence,
@@ -125,7 +124,6 @@ async def chat(request: ChatRequest, background_tasks: BackgroundTasks, _: str =
         else:
             metadata = {"agent": agent_label}
         return ChatResponse(
-            agent_used=agent_type,
             response=response_text,
             metadata=metadata,
         )

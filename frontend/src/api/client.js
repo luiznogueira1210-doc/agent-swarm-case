@@ -19,10 +19,10 @@ export async function getAuthStatus() {
   }
 }
 
-export async function sendMessage(message, userId) {
+export async function sendMessage(message, userId, history = []) {
   const res = await request('/chat', {
     method: 'POST',
-    body: JSON.stringify({ message, user_id: userId }),
+    body: JSON.stringify({ message, user_id: userId, history }),
   })
   if (!res) return null
   return res.json()

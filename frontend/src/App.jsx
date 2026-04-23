@@ -21,7 +21,7 @@ export function App() {
           background: 'var(--color-surface)',
           flexShrink: 0,
         }}>
-          <span style={{ fontWeight: 600, fontSize: 15 }}>InfinitePay Assistant</span>
+          <span style={{ fontWeight: 600, fontSize: 15 }}>Buzz — InfinitePay support assistant</span>
           <button
             onClick={() => setSidebarOpen(o => !o)}
             style={{

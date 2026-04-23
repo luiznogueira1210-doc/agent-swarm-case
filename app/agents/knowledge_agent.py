@@ -18,6 +18,7 @@ from functools import lru_cache
 from langchain_classic.agents import AgentExecutor, create_tool_calling_agent
 from langchain_classic.tools import Tool
 from langchain_tavily import TavilySearch
+from langchain_core.messages import AIMessage, HumanMessage
 from langchain_core.prompts import ChatPromptTemplate, MessagesPlaceholder
 
 from app.core.llm import get_llm
@@ -74,6 +75,7 @@ def _get_executor() -> AgentExecutor:
 
     prompt = ChatPromptTemplate.from_messages([
         ("system", KNOWLEDGE_AGENT_SYSTEM),
+        MessagesPlaceholder(variable_name="chat_history"),
         ("human", "{input}"),
         MessagesPlaceholder(variable_name="agent_scratchpad"),
     ])
@@ -89,10 +91,16 @@ def _get_executor() -> AgentExecutor:
 
 
 class KnowledgeAgent:
-    def run(self, message: str) -> str:
+    def run(self, message: str, history: list[dict] = []) -> str:
         """Run the Knowledge Agent and return a string response."""
         try:
-            result = _get_executor().invoke({"input": message})
+            chat_history = []
+            for turn in history:
+                if turn.get("role") == "user":
+                    chat_history.append(HumanMessage(content=turn["content"]))
+                else:
+                    chat_history.append(AIMessage(content=turn["content"]))
+            result = _get_executor().invoke({"input": message, "chat_history": chat_history})
             output = result.get("output", "")
             if isinstance(output, list):
                 parts = []

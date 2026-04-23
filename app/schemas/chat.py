@@ -12,10 +12,10 @@ class AgentType(str, Enum):
 class ChatRequest(BaseModel):
     message: str
     user_id: str
+    history: list[dict] = []
 
 
 class ChatResponse(BaseModel):
     model_config = ConfigDict(use_enum_values=True)
-    agent_used: AgentType
     response: str
     metadata: dict = {}

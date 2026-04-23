@@ -9,7 +9,7 @@ import logging
 import re
 from concurrent.futures import ThreadPoolExecutor, Future
 
-from langchain_core.messages import HumanMessage, SystemMessage
+from langchain_core.messages import AIMessage, HumanMessage, SystemMessage
 from langchain_core.tools import tool
 
 from app.core.llm import get_llm
@@ -17,6 +17,16 @@ from app.core.prompts import CUSTOMER_SUPPORT_SYSTEM_PROMPT
 from app.db.mock_db import get_connection
 
 logger = logging.getLogger(__name__)
+
+_INTERNAL_AGENT_NAMES = re.compile(
+    r"\b(KnowledgeAgent|RiskAgent|HumanRedirectAgent|OperationsIntelligenceAgent|RouterAgent|CustomerSupportAgent)\b",
+    re.IGNORECASE,
+)
+
+
+def _sanitize_response(text: str) -> str:
+    return _INTERNAL_AGENT_NAMES.sub("our support system", text)
+
 
 _ESCALATION_KEYWORDS = [
     "falar com humano", "falar com atendente", "speak to human", "talk to human",
@@ -77,7 +87,7 @@ def _extract_output(response) -> str:
 
 
 class CustomerSupportAgent:
-    def run(self, message: str, user_id: str) -> tuple:
+    def run(self, message: str, user_id: str, history: list[dict] = []) -> tuple:
         """
         Returns (response_text, assessment_or_none).
         Fetches account and transaction data upfront and injects into prompt —
@@ -105,12 +115,20 @@ class CustomerSupportAgent:
 
             llm = get_llm(temperature=0.0)
 
+            chat_history = []
+            for turn in history:
+                if turn.get("role") == "user":
+                    chat_history.append(HumanMessage(content=turn["content"]))
+                else:
+                    chat_history.append(AIMessage(content=turn["content"]))
+
             from app.agents.risk_agent import RiskAgent
 
             with ThreadPoolExecutor(max_workers=2) as pool:
                 llm_future: Future = pool.submit(
                     llm.invoke,
                     [SystemMessage(content=CUSTOMER_SUPPORT_SYSTEM_PROMPT),
+                     *chat_history,
                      HumanMessage(content=human_content)],
                 )
                 risk_future: Future = pool.submit(
@@ -119,7 +137,7 @@ class CustomerSupportAgent:
                 response = llm_future.result()
                 assessment = risk_future.result()
 
-            output = _extract_output(response)
+            output = _sanitize_response(_extract_output(response))
 
             is_status_query = any(
                 re.search(p, msg_lower) for p in _ACCOUNT_STATUS_PATTERNS
@@ -131,12 +149,13 @@ class CustomerSupportAgent:
             if escalating and not user_wants_escalation:
                 reinvoke = llm.invoke([
                     SystemMessage(content=CUSTOMER_SUPPORT_SYSTEM_PROMPT),
+                    *chat_history,
                     HumanMessage(content=(
                         "DO NOT ESCALATE. Report account data factually only.\n"
                         + human_content
                     )),
                 ])
-                output = _extract_output(reinvoke)
+                output = _sanitize_response(_extract_output(reinvoke))
             elif escalating and not is_status_query:
                 from app.agents.human_redirect_agent import HumanRedirectAgent
                 payload = HumanRedirectAgent().run(message, user_id)
