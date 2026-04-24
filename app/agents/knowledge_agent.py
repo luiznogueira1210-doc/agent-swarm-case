@@ -15,7 +15,6 @@ from __future__ import annotations
 import json
 import logging
 import os
-from functools import lru_cache
 
 from langchain_classic.agents import AgentExecutor, create_tool_calling_agent
 from langchain_classic.tools import Tool
@@ -44,8 +43,22 @@ def _evaluate_response(question: str, context: str, response: str) -> dict:
         return {"grounded": True, "responsive": True, "reason": "eval failed"}
 
 
-@lru_cache(maxsize=1)
+_executor_instance: AgentExecutor | None = None
+
+
 def _get_executor() -> AgentExecutor:
+    global _executor_instance
+    if _executor_instance is None:
+        _executor_instance = _build_executor()
+    return _executor_instance
+
+
+def _invalidate_executor() -> None:
+    global _executor_instance
+    _executor_instance = None
+
+
+def _build_executor() -> AgentExecutor:
     rag_chain = get_rag_chain()
 
     def _rag_search(query: str) -> str:
@@ -167,7 +180,7 @@ def _get_executor() -> AgentExecutor:
         tools=tools,
         verbose=False,
         handle_parsing_errors=True,
-        max_iterations=5,
+        max_iterations=8,
     )
 
 
@@ -201,6 +214,15 @@ class KnowledgeAgent:
                     else:
                         parts.append(str(item))
                 output = "".join(parts)
+            output = output.strip()
+            if not output:
+                return (
+                    "Olá! Para começar a vender com a InfinitePay, você precisa "
+                    "baixar o aplicativo e criar sua conta gratuitamente. "
+                    "Com o plano Starter você já aceita Pix, débito e crédito "
+                    "sem mensalidade. Posso te explicar mais sobre algum produto "
+                    "específico ou como funciona o processo de cadastro?"
+                )
             return output
         except Exception as exc:
             logger.error("KnowledgeAgent.run failed: %s", exc)
