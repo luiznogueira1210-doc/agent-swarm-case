@@ -1,21 +1,21 @@
 """
 app/agents/human_redirect_agent.py
-4th custom agent — detects escalation intent and returns a structured handoff payload.
+4th custom agent — detects escalation intent and returns a human-readable handoff message.
 Does NOT invoke the LLM for the handoff itself; the response is deterministic.
 """
+import json
 import logging
 
 logger = logging.getLogger(__name__)
 
 
 class HumanRedirectAgent:
-    def run(self, message: str, user_id: str, context: str | None = None) -> dict:
+    def run(self, message: str, user_id: str, context: str | None = None) -> str:
         """
-        Return a structured handoff payload dict.
+        Log a structured handoff payload and return a human-readable Portuguese message.
         Reason is extracted from keywords in the message; no LLM call is made.
         """
         reason = self._extract_reason(message)
-        logger.info("HumanRedirectAgent: handoff for user=%s reason=%s", user_id, reason)
         payload: dict = {
             "type": "human_handoff",
             "user_id": user_id,
@@ -24,7 +24,12 @@ class HumanRedirectAgent:
         }
         if context is not None:
             payload["risk_context"] = context
-        return payload
+        logger.info("Human handoff: %s", json.dumps(payload))
+        return (
+            "Estou conectando você com um especialista agora. "
+            "Um membro da nossa equipe estará com você em breve. "
+            "Sua solicitação foi registrada."
+        )
 
     def _extract_reason(self, message: str) -> str:
         msg_lower = message.lower()

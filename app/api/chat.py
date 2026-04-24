@@ -65,9 +65,9 @@ def _dispatch(agent_type: AgentType, message: str, user_id: str, history: list[d
     if agent_type == AgentType.CUSTOMER_SUPPORT:
         from app.agents.customer_support_agent import CustomerSupportAgent
         result, assessment = CustomerSupportAgent().run(message, user_id, history=history)
-        if isinstance(result, dict) and result.get("type") == "human_handoff":
-            logger.info("CustomerSupportAgent escalated to human: %s", result)
-            return json.dumps(result), "HUMAN_REDIRECT", assessment
+        if isinstance(result, str) and result.startswith("Estou conectando"):
+            logger.info("CustomerSupportAgent escalated to human")
+            return result, "HUMAN_REDIRECT", assessment
         return result, "CUSTOMER_SUPPORT", assessment
 
     if agent_type == AgentType.ESCALATION or (
@@ -76,7 +76,7 @@ def _dispatch(agent_type: AgentType, message: str, user_id: str, history: list[d
         from app.agents.human_redirect_agent import HumanRedirectAgent
         result = HumanRedirectAgent().run(message, user_id)
         logger.info("HumanRedirectAgent payload: %s", result)
-        return json.dumps(result), "HUMAN_REDIRECT", None
+        return result, "HUMAN_REDIRECT", None
 
     # CUSTOM / fallback — deterministic scope refusal, no LLM call
     return CUSTOM_SCOPE_REFUSAL, "CUSTOM", None
@@ -94,7 +94,7 @@ async def chat(request: ChatRequest, background_tasks: BackgroundTasks, _: str =
         if guardrail_result.blocked:
             return ChatResponse(
                 agent_used="guardrails",
-                response="I'm sorry, I can't help with that.",
+                response="Desculpe, não consigo ajudar com isso.",
                 metadata={"agent": "guardrails"},
             )
         effective_message = guardrail_result.reframed or request.message

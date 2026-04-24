@@ -125,7 +125,7 @@ def _llm_check(message: str) -> GuardrailResult:
         classification = data.get("classification", "allowed").lower()
 
         if classification == "disallowed":
-            return GuardrailResult(blocked=True, reason="Message classified as disallowed by content moderation")
+            return GuardrailResult(blocked=True, reason="Desculpe, não consigo ajudar com isso.")
         if classification == "reframe":
             reframed = data.get("reframed") or message
             return GuardrailResult(blocked=False, reframed=reframed)
