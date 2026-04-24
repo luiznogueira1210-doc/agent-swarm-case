@@ -16,9 +16,15 @@ services:
       - OP_FIELD=${OP_FIELD:-}
       - TAVILY_API_KEY=${TAVILY_API_KEY:-}
       - DISABLE_AUTH=${DISABLE_AUTH:-true}
+      - DEV=${DEV:-false}
       - GOOGLE_CLIENT_ID=${GOOGLE_CLIENT_ID:-}
       - GOOGLE_CLIENT_SECRET=${GOOGLE_CLIENT_SECRET:-}
       - ALLOWED_EMAILS=${ALLOWED_EMAILS:-}
       - SESSION_SECRET_KEY=${SESSION_SECRET_KEY:-dev-secret-change-in-production}
+    working_dir: /app
     volumes:
+      - ./app:/app/app
+      - ./scripts:/app/scripts
+      - ./mock.db:/app/mock.db
+      - ./ops.db:/app/ops.db
       - ./chroma_db:/app/chroma_db

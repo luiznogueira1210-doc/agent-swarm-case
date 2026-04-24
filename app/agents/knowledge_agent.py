@@ -52,7 +52,14 @@ def _get_executor() -> AgentExecutor:
         global _last_sources
         try:
             result: RAGResult = rag_chain.invoke({"question": query})
-            if not result.answer or len(result.answer.strip()) < 10:
+            _refusal_phrases = ("não encontrei", "não tenho informação", "não sei", "i don't have")
+            if (
+                not result.answer
+                or not result.answer.strip()
+                or len(result.answer.strip()) < 10
+                or any(p in result.answer.lower() for p in _refusal_phrases)
+            ):
+                logger.warning("RAG returned empty/refusal for query=%r — falling back", query)
                 return "NO_RESULTS"
             evaluation = _evaluate_response(query, result.context, result.answer)
             logger.info(
@@ -61,6 +68,7 @@ def _get_executor() -> AgentExecutor:
             )
             if not evaluation["grounded"] and not evaluation["responsive"]:
                 _last_sources = []
+                logger.warning("RAG returned empty/refusal for query=%r — falling back", query)
                 return "NO_RESULTS"
             _last_sources = result.sources
             if not evaluation["grounded"] and evaluation["responsive"]:
@@ -84,25 +92,66 @@ def _get_executor() -> AgentExecutor:
     )
 
     tavily_api_key = os.getenv("TAVILY_API_KEY")
-    _tavily = TavilySearch(max_results=3, api_key=tavily_api_key)
+    _tavily_focused = TavilySearch(
+        max_results=5,
+        include_domains=["infinitepay.io", "blog.infinitepay.io"],
+        search_depth="advanced",
+        api_key=tavily_api_key,
+    )
+    _tavily_broad = TavilySearch(
+        max_results=5,
+        search_depth="advanced",
+        api_key=tavily_api_key,
+    )
 
-    def _web_search(query: str) -> str:
+    def _web_search_focused(query: str) -> str:
+        """Use this tool when rag_search returns NO_RESULTS.
+        First call: include 'InfinitePay' in the query and set
+        include_domains=['infinitepay.io', 'blog.infinitepay.io'].
+        Second call (if first returns nothing useful): broaden the search
+        to include third-party sources mentioning InfinitePay — remove
+        domain restriction, add 'InfinitePay' to the query string.
+        Always try twice before concluding no information is available."""
         try:
-            return _tavily.invoke(query)
+            return _tavily_focused.invoke(query)
         except Exception as exc:
-            logger.warning("web_search failed: %s", exc)
+            logger.warning("web_search_focused failed: %s", exc)
             return "Web search unavailable."
 
-    web_tool = Tool(
-        name="web_search",
-        func=_web_search,
+    def _web_search_broad(query: str) -> str:
+        """Use this tool when web_search_focused returns nothing useful.
+        Searches across all domains for third-party sources mentioning InfinitePay
+        (reviews, comparisons, news coverage). Always include 'InfinitePay' in the
+        query string. This is the last search step before giving the fallback response."""
+        try:
+            return _tavily_broad.invoke(query)
+        except Exception as exc:
+            logger.warning("web_search_broad failed: %s", exc)
+            return "Web search unavailable."
+
+    web_tool_focused = Tool(
+        name="web_search_focused",
+        func=_web_search_focused,
         description=(
-            "Search the web for general knowledge or topics not covered by InfinitePay "
-            "documentation. Use as fallback when rag_search is insufficient."
+            "Use this tool when rag_search returns NO_RESULTS or low confidence. "
+            "Searches only infinitepay.io and blog.infinitepay.io. "
+            "Always include 'InfinitePay' or 'site:infinitepay.io' in the query. "
+            "If this returns nothing useful, call web_search_broad next."
         ),
     )
 
-    tools = [rag_tool, web_tool]
+    web_tool_broad = Tool(
+        name="web_search_broad",
+        func=_web_search_broad,
+        description=(
+            "Use this tool only after web_search_focused returns nothing useful. "
+            "Searches all domains for third-party sources that mention InfinitePay "
+            "(reviews, comparisons, news). Always include 'InfinitePay' in the query string. "
+            "This is the final search step before giving the last-resort response."
+        ),
+    )
+
+    tools = [rag_tool, web_tool_focused, web_tool_broad]
     llm = get_llm(temperature=0.1)
 
     prompt = ChatPromptTemplate.from_messages([
