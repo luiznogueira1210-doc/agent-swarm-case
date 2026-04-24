@@ -43,19 +43,8 @@ def _evaluate_response(question: str, context: str, response: str) -> dict:
         return {"grounded": True, "responsive": True, "reason": "eval failed"}
 
 
-_executor_instance: AgentExecutor | None = None
-
-
 def _get_executor() -> AgentExecutor:
-    global _executor_instance
-    if _executor_instance is None:
-        _executor_instance = _build_executor()
-    return _executor_instance
-
-
-def _invalidate_executor() -> None:
-    global _executor_instance
-    _executor_instance = None
+    return _build_executor()
 
 
 def _build_executor() -> AgentExecutor:

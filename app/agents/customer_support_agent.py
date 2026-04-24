@@ -240,10 +240,17 @@ class CustomerSupportAgent:
                 return payload, None
 
             if assessment.risk_level == "HIGH":
-                from app.agents.human_redirect_agent import HumanRedirectAgent
-                payload = HumanRedirectAgent().run(message, user_id, context=assessment.human_briefing)
-                logger.info("CustomerSupportAgent HIGH risk escalation: %s", payload)
-                return payload, assessment
+                _INFORMATIONAL_PATTERNS = re.compile(
+                    r'\b(saldo|extrato|transaç|taxa|rate|balance|statement)\b',
+                    re.IGNORECASE,
+                )
+                if _INFORMATIONAL_PATTERNS.search(message):
+                    output += "\n\nObs: sua conta está com restrições no momento. Para mais detalhes, nossa equipe entrará em contato."
+                else:
+                    from app.agents.human_redirect_agent import HumanRedirectAgent
+                    payload = HumanRedirectAgent().run(message, user_id, context=assessment.human_briefing)
+                    logger.info("CustomerSupportAgent HIGH risk escalation: %s", payload)
+                    return payload, assessment
 
             return output, assessment
         except Exception as exc:
