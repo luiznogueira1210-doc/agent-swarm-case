@@ -25,9 +25,18 @@ def _get_redirect_uri(request: Request) -> str:
     return str(request.base_url).rstrip("/") + "/auth/callback"
 
 
-def _allowed_emails() -> set[str]:
+def _is_email_allowed(email: str) -> bool:
     raw = os.getenv("ALLOWED_EMAILS", "")
-    return {e.strip().lower() for e in raw.split(",") if e.strip()}
+    if not raw.strip():
+        return True  # no allowlist configured — open access
+    entries = [e.strip().lower() for e in raw.split(",") if e.strip()]
+    for entry in entries:
+        if entry.startswith("@"):
+            if email.endswith(entry):
+                return True
+        elif email == entry:
+            return True
+    return False
 
 
 @auth_router.get("/auth/google")
@@ -68,9 +77,8 @@ async def google_callback(request: Request, code: str | None = None):
         raise HTTPException(status_code=400, detail="OAuth flow failed")
 
     email = (userinfo.get("email") or "").lower()
-    allowed = _allowed_emails()
 
-    if allowed and email not in allowed:
+    if not _is_email_allowed(email):
         logger.warning("auth/callback: rejected email %s (not in ALLOWED_EMAILS)", email)
         raise HTTPException(status_code=401, detail="Email not authorized")
 
